@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use anyhow::{Context, Result};
 use serde::Serialize;
 
 use crate::{
@@ -47,7 +48,10 @@ impl<'a> Path<'a> {
             };
             // Anchor's generated global wrapper calls <program module>::<instruction>.
             // A same-named function elsewhere in the workspace is insufficient evidence.
-            if let Some(pair) = name.split_once("::__private::__global::") {
+            if let Some(pair) = name.split_once("::__private::__global::")
+                && !pair.0.contains([':', '<'])
+                && !pair.1.contains([':', '<'])
+            {
                 self.anchor_instruction = Some(pair);
             }
             if name.starts_with("pinocchio::entrypoint::process_entrypoint")
@@ -67,8 +71,9 @@ impl<'a> Path<'a> {
                     }
                 }
                 if self.pinocchio_entrypoint
-                    && name.ends_with("::process_instruction")
-                    && !name.starts_with('<')
+                    && name.split_once("::").is_some_and(|(module, function)| {
+                        !module.starts_with('<') && function == "process_instruction"
+                    })
                 {
                     return Some("Program instruction handler");
                 }
@@ -85,24 +90,35 @@ impl<'a> Path<'a> {
 /// Attribute each site's guest and syscall CU once, preferring an inline match
 /// at the site over an enclosing matched guest caller. Native work and unresolved
 /// meter charges stay with the invocation.
-pub fn summarize(
+pub(crate) fn summarize(
     stacks: &[Caller],
     sites: &mut [Site],
     syscall_cu: u64,
     runtime_cu: Option<u64>,
-) -> PhaseSummary {
+) -> Result<PhaseSummary> {
     let mut paths = vec![Path::default()];
     for (index, caller) in stacks.iter().enumerate() {
         // Guest stacks are interned in execution order. A caller's parent has
         // already been seen, and stack zero denotes the program entrypoint.
-        let path = paths[caller.parent as usize].visit(&caller.source, Some(index as u32 + 1));
+        let parent = paths.get(caller.parent as usize).with_context(|| {
+            format!(
+                "stack {} refers to missing parent {}",
+                index + 1,
+                caller.parent
+            )
+        })?;
+        let path = parent.visit(&caller.source, Some(u32::try_from(index + 1)?));
         paths.push(path);
     }
     let mut rows = BTreeMap::<String, (u64, u64)>::new();
     let mut classified_cu = 0;
     let mut site_syscall_cu = 0;
     for site in sites {
-        let evidence = paths[site.stack as usize].visit(&site.source, None).phase;
+        let evidence = paths
+            .get(site.stack as usize)
+            .with_context(|| format!("source site refers to missing stack {}", site.stack))?
+            .visit(&site.source, None)
+            .phase;
         site.phase = evidence.map(|(name, caller, source_index)| SitePhase {
             name: name.to_owned(),
             caller,
@@ -134,9 +150,66 @@ pub fn summarize(
         })
         .collect();
     rows.sort_by_key(|row| std::cmp::Reverse(row.guest_cu + row.syscall_cu));
-    PhaseSummary {
+    Ok(PhaseSummary {
         classified_cu,
         rows,
         runtime_cu,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn inner_decode_supersedes_the_validation_caller_without_double_counting() -> Result<()> {
+        let symbol = |name: &str, phase: &str| SourceFrame {
+            function: Some(name.into()),
+            phase: Some(phase.into()),
+            file: None,
+            line: None,
+            column: None,
+        };
+        let callers = [Caller {
+            parent: 0,
+            call_pc: 1,
+            target_pc: 2,
+            source: vec![symbol("try_accounts", "Anchor account validation")],
+        }];
+        let site = |source, guest_cu, syscall_cu| Site {
+            stack: 1,
+            source,
+            guest_cu,
+            syscall_cu,
+            phase: None,
+            pc_hits: BTreeMap::new(),
+        };
+        let mut sites = [
+            site(Vec::new(), 10, 40),
+            site(
+                vec![symbol("deserialize_reader", "Borsh deserialization")],
+                20,
+                0,
+            ),
+        ];
+        let summary = summarize(&callers, &mut sites, 45, Some(7))?;
+        let rows: Vec<_> = summary
+            .rows
+            .iter()
+            .map(|r| (r.name.as_str(), r.guest_cu, r.syscall_cu))
+            .collect();
+        assert_eq!(
+            rows,
+            [
+                ("Anchor account validation", 10, 40),
+                ("Borsh deserialization", 20, 0),
+                ("Unclassified", 0, 5)
+            ]
+        );
+        assert_eq!(summary.classified_cu, 70);
+        assert_eq!(summary.runtime_cu, Some(7));
+        assert_eq!(sites[0].phase.as_ref().unwrap().caller, Some(1));
+        assert_eq!(sites[1].phase.as_ref().unwrap().caller, None);
+        Ok(())
     }
 }

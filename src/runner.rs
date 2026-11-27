@@ -110,22 +110,6 @@ pub fn run(fixture: &Fixture, base_dir: &Path) -> Result<Run> {
     compare(stock, traced, &tx, &inputs.generated_storage())
 }
 
-/// Profiles a transaction using the setup routine from a LiteSVM test.
-///
-/// The setup runs once on each independent VM. Construct keys, accounts and the
-/// transaction before calling so both executions receive identical inputs.
-/// The default VMs check signatures and the local recent blockhash.
-pub fn profile_transaction(
-    tx: &VersionedTransaction,
-    setup: impl Fn(&mut LiteSVM) -> Result<()>,
-) -> Result<Run> {
-    let mut stock = LiteSVM::new_debuggable(false);
-    let mut traced = tracing_vm();
-    setup(&mut stock)?;
-    setup(&mut traced)?;
-    compare(stock, traced, tx, &BTreeSet::new())
-}
-
 fn tracing_vm() -> LiteSVM {
     meter::instrument(LiteSVM::new_debuggable(true)).with_default_programs()
 }

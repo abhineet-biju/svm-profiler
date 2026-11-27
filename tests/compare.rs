@@ -8,10 +8,7 @@ use svm_profiler::fixture::{Fixture, Program};
 #[test]
 fn compare_accepts_an_identical_build_and_rejects_a_changed_outcome() -> Result<()> {
     let dir = tempfile::tempdir()?;
-    let sample = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/examples/fixtures/create-ata.json"
-    );
+    let sample = concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/create-ata.json");
     let mut fixture = Fixture::load(sample.as_ref())?;
     let memo = fixture.instructions[1].program_id;
     let token = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA".parse()?;
@@ -47,7 +44,8 @@ fn compare_accepts_an_identical_build_and_rejects_a_changed_outcome() -> Result<
             "{}",
             String::from_utf8_lossy(&output.stderr)
         );
-        let rows: Vec<Value> = serde_json::from_slice(&output.stdout)?;
+        let report: Value = serde_json::from_slice(&output.stdout)?;
+        let rows = report["fixtures"].as_array().expect("fixture comparisons");
         assert_eq!(rows.len(), 1);
         assert_eq!(
             rows[0]["changes"]

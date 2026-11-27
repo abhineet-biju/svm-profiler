@@ -509,8 +509,11 @@ mod tests {
             run.metadata.logs
         );
         let hits = frame.pcs.len() as u64;
-        let profile =
-            crate::profile::from_run("unknown token instruction", run, &std::collections::BTreeMap::new())?;
+        let profile = crate::profile::from_run(
+            "unknown token instruction",
+            run,
+            &std::collections::BTreeMap::new(),
+        )?;
         assert_eq!(profile.frames[0].guest_cu, hits);
         assert_eq!(profile.frames[0].runtime_cu, Some(0));
         Ok(())
@@ -520,7 +523,7 @@ mod tests {
     fn pda_bump_search_charges_each_attempt_at_the_same_guest_call() -> anyhow::Result<()> {
         use solana_address::Address;
 
-        let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/fixtures");
+        let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures");
         let mut fixture = Fixture::load(&base.join("create-ata.json"))?;
         fixture.instructions.truncate(1);
         let mut pc = None;

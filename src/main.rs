@@ -31,8 +31,11 @@ enum Command {
     Profile {
         fixture: PathBuf,
         /// Write an interactive, self-contained HTML report.
-        #[arg(long, value_name = "FILE", conflicts_with = "output")]
+        #[arg(long, value_name = "FILE", conflicts_with_all = ["output","format","top"])]
         html: Option<PathBuf>,
+        /// Include working-tree Rust excerpts from this directory.
+        #[arg(long, value_name = "DIR")]
+        source_root: Option<PathBuf>,
         #[command(flatten)]
         artifacts: Artifacts,
         #[command(flatten)]
@@ -182,6 +185,7 @@ fn execute(command: Command) -> Result<ExitCode> {
         Command::Profile {
             fixture: path,
             html,
+            source_root,
             artifacts,
             output,
         } => {
@@ -201,13 +205,23 @@ fn execute(command: Command) -> Result<ExitCode> {
                     .chain(&artifacts.symbols)
                     .map(|m| m.id),
             )?;
-            let p = profile::profile(&fixture, directory(&path))?;
+            let mut p = profile::profile(&fixture, directory(&path))?;
+            if let Some(root) = source_root {
+                p.sources = Some(svm_profiler::source::excerpts(&p, &root)?);
+            }
             if let Some(path) = html {
                 write_output(Some(&path), svm_profiler::view::html(&p)?.as_bytes())?;
             } else {
                 output.write(&p, || display(&p, output.top))?;
             }
-            Ok(ExitCode::SUCCESS)
+            let differs = p
+                .node_observation
+                .is_some_and(|o| !o.differences.is_empty());
+            Ok(if differs {
+                ExitCode::from(2)
+            } else {
+                ExitCode::SUCCESS
+            })
         }
         Command::ImportArchive {
             capture,
@@ -280,8 +294,11 @@ fn execute(command: Command) -> Result<ExitCode> {
                         exercised.insert(c.id);
                     }
                 }
-                let row = diff::compare(&base, &next)?;
-                failed |= (!allow_behavior_change && !row.changes.is_empty())
+                let mut row = diff::compare(&base, &next)?;
+                row.fixture = Some(path);
+                failed |= (!allow_behavior_change
+                    && (!row.changes.is_empty()
+                        || !row.baseline_observation_differences.is_empty()))
                     || max_increase.is_some_and(|limit| row.delta_cu > i128::from(limit));
                 comparisons.push(row);
             }
@@ -301,7 +318,8 @@ fn execute(command: Command) -> Result<ExitCode> {
                     c.id
                 );
             }
-            output.write(&comparisons, || display_diff(&comparisons, output.top))?;
+            let suite = diff::Suite::summarize(comparisons)?;
+            output.write(&suite, || display_diff(&suite, output.top))?;
             Ok(if failed {
                 ExitCode::from(2)
             } else {

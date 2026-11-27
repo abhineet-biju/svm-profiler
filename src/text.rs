@@ -49,7 +49,16 @@ pub(super) fn display(p: &Profile, top: usize) -> Result<String> {
     }
     if top > 0 {
         let mut sites = Vec::new();
+        let mut phases = Vec::new();
         for f in &p.frames {
+            for phase in &f.phases.rows {
+                if phase.name != "Unclassified" {
+                    phases.push((phase.guest_cu + phase.syscall_cu, f.index, &phase.name));
+                }
+            }
+            if let Some(cost) = f.runtime_cu.filter(|cost| *cost > 0) {
+                sites.push((cost, format!("[{}] runtime / unresolved", f.index)));
+            }
             let mut locations = BTreeMap::new();
             for site in &f.sites {
                 for pc in site.pc_hits.keys() {
@@ -82,7 +91,7 @@ pub(super) fn display(p: &Profile, top: usize) -> Result<String> {
                 };
                 sites.push((cu, format!("[{}] {name} ×{n}{rounds}  {suffix}", f.index)));
             }
-            for s in &f.sites {
+            for s in f.sites.iter().filter(|s| s.guest_cu > 0) {
                 let suffix = caller_location(f, s).unwrap_or_else(|| location(s));
                 sites.push((
                     s.guest_cu,
@@ -97,6 +106,14 @@ pub(super) fn display(p: &Profile, top: usize) -> Result<String> {
                 ));
             }
         }
+        if !phases.is_empty() {
+            phases.sort_by_key(|p| std::cmp::Reverse(p.0));
+            writeln!(out, "\nFramework phases (exclusive CU)")?;
+            for (cu, index, name) in phases.into_iter().take(top) {
+                writeln!(out, "{cu:>8}  [{index}] {name}")?;
+            }
+        }
+        sites.retain(|s| s.0 > 0);
         sites.sort_by_key(|s| std::cmp::Reverse(s.0));
         if !sites.is_empty() {
             writeln!(out, "\nHot spots (exclusive CU)")?;
@@ -107,11 +124,30 @@ pub(super) fn display(p: &Profile, top: usize) -> Result<String> {
     }
     writeln!(
         out,
-        "\n{} / {} CU mapped to a source line; {} changed accounts",
+        "\n{} / {} CU mapped to a source line, {} changed accounts",
         p.source_line_cu,
         p.transaction_cu,
         p.outcome.accounts.len()
     )?;
+    if let Some(check) = &p.node_observation {
+        if check.differences.is_empty() {
+            writeln!(
+                out,
+                "Matched {} capture: status, CU, logs, return data and visible account changes",
+                check.sdk
+            )?;
+        } else {
+            writeln!(
+                out,
+                "{} capture differs in {}",
+                check.sdk,
+                check.differences.join(", ")
+            )?;
+        }
+        for limitation in &check.limitations {
+            writeln!(out, "  {limitation}")?;
+        }
+    }
     if let Some(archive) = &p.archive {
         writeln!(
             out,
@@ -129,16 +165,29 @@ fn location(site: &profile::Site) -> String {
         .unwrap_or_default()
 }
 
-pub(super) fn display_diff(rows: &[diff::Comparison], top: usize) -> Result<String> {
+pub(super) fn display_diff(suite: &diff::Suite, top: usize) -> Result<String> {
     let mut out = String::new();
-    for r in rows {
+    for r in &suite.fixtures {
         writeln!(
             out,
             "{}   {} → {} CU ({:+})",
             r.scenario, r.before_cu, r.after_cu, r.delta_cu
         )?;
+        if !r.baseline_observation_differences.is_empty() {
+            writeln!(
+                out,
+                "  Baseline differs from captured test in {}",
+                r.baseline_observation_differences.join(", ")
+            )?;
+        }
         if r.changes.is_empty() {
             writeln!(out, "  Same observed outcome and account changes")?;
+        }
+        for (id, (before, after)) in &r.synthetic_rent_changes {
+            writeln!(
+                out,
+                "  Generated deployment rent changed for {id}: {before:?} → {after:?} lamports"
+            )?;
         }
         for change in &r.changes {
             writeln!(out, "  {change}")?;
@@ -151,19 +200,16 @@ pub(super) fn display_diff(rows: &[diff::Comparison], top: usize) -> Result<Stri
             )?;
         }
     }
-    if rows.len() > 1 {
-        let mut sorted: Vec<_> = rows.iter().collect();
-        sorted.sort_by_key(|r| r.delta_cu);
-        if let Some(worst) = sorted.last() {
-            writeln!(
-                out,
-                "{} fixtures, median delta {:+} CU (nearest rank), largest increase {:+} CU on {}",
-                rows.len(),
-                sorted[(rows.len() - 1) / 2].delta_cu,
-                worst.delta_cu,
-                worst.scenario
-            )?;
-        }
+    if suite.fixtures.len() > 1 {
+        writeln!(
+            out,
+            "{} fixtures. Change in CU: p50 {:+}, p95 {:+} (nearest rank). Highest candidate cost: {} CU in {}.",
+            suite.fixtures.len(),
+            suite.p50_delta_cu,
+            suite.p95_delta_cu,
+            suite.highest_candidate_cu,
+            suite.highest_cost_scenario
+        )?;
     }
     Ok(out)
 }

@@ -5,7 +5,7 @@ use svm_profiler::{fixture::Fixture, runner};
 
 #[test]
 fn associated_account_creation_and_rollback_use_the_same_meter_as_the_reference() -> Result<()> {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/fixtures");
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures");
     let mut fixture = Fixture::load(&dir.join("create-ata.json"))?;
     let run = runner::run(&fixture, &dir)?;
     assert_eq!(run.error, None, "fixture failed: {:?}", run.metadata.logs);

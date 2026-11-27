@@ -117,8 +117,55 @@ struct Metadata {
     post_balances: Vec<u64>,
     log_messages: Option<Vec<String>>,
     loaded_addresses: Option<LoadedAddresses>,
+    inner_instructions: Option<Vec<InnerGroup>>,
     // RPC may omit this field. Explicit null and omission are treated as unrecorded.
     return_data: Option<ReturnData>,
+}
+
+#[derive(Deserialize)]
+struct InnerGroup {
+    index: usize,
+    instructions: Vec<InnerCall>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct InnerCall {
+    program_id_index: u8,
+    accounts: Vec<u8>,
+    data: String,
+    stack_height: Option<u8>,
+}
+
+fn inner_matches(
+    groups: &[InnerGroup],
+    observed: &solana_message::inner_instruction::InnerInstructionsList,
+) -> bool {
+    let mut groups = groups.iter();
+    for (index, calls) in observed
+        .iter()
+        .enumerate()
+        .filter(|(_, calls)| !calls.is_empty())
+    {
+        let Some(group) = groups.next() else {
+            return false;
+        };
+        if group.index != index || group.instructions.len() != calls.len() {
+            return false;
+        }
+        if !group.instructions.iter().zip(calls).all(|(saved, actual)| {
+            let ix = &actual.instruction;
+            saved.program_id_index == ix.program_id_index
+                && saved.accounts == ix.accounts
+                && saved.data == bs58::encode(&ix.data).into_string()
+                && saved
+                    .stack_height
+                    .is_none_or(|height| height == actual.stack_height)
+        }) {
+            return false;
+        }
+    }
+    groups.next().is_none()
 }
 
 #[derive(Deserialize)]
@@ -488,6 +535,7 @@ pub fn import_helius(capture_bytes: &[u8], receipt_bytes: &[u8]) -> Result<Fixtu
     };
     let fixture = Fixture {
         checks: None,
+        node_capture: None,
         symbol_files: Default::default(),
         version: 1,
         archive: Some(provenance),
@@ -582,6 +630,12 @@ pub fn compare_receipt(
     record(
         "logMessages",
         meta.log_messages.map(|logs| logs == run.metadata.logs),
+    );
+    record(
+        "innerInstructions",
+        meta.inner_instructions
+            .as_ref()
+            .map(|groups| inner_matches(groups, &run.metadata.inner_instructions)),
     );
     let keys_match = keys
         .iter()
@@ -703,6 +757,12 @@ mod tests {
         let check = compare_receipt(&serde_json::to_vec(&receipt)?, &imported, &run)?;
         assert!(check.matches, "receipt mismatch: {:?}", check.fields);
         assert_eq!(check.fields["logMessages"], "unrecorded");
+        receipt["result"]["meta"]["innerInstructions"] = json!([{
+            "index": 0, "instructions": [{"programIdIndex": 0, "accounts": [], "data": "", "stackHeight": 2}]
+        }]);
+        let changed = compare_receipt(&serde_json::to_vec(&receipt)?, &imported, &run)?;
+        assert_eq!(changed.fields["innerInstructions"], "different");
+        receipt["result"]["meta"]["innerInstructions"] = json!([]);
         receipt["result"]["meta"]["computeUnitsConsumed"] = json!(151);
         let check = compare_receipt(&serde_json::to_vec(&receipt)?, &imported, &run)?;
         assert!(!check.matches);

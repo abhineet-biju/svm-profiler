@@ -173,6 +173,7 @@ impl Fixture {
                 log_bytes_limit: svm.get_log_bytes_limit(),
             }),
             archive: None,
+            node_capture: None,
             programs: Vec::new(),
             symbol_files: Default::default(),
             accounts,

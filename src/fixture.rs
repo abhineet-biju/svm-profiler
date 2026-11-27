@@ -1,6 +1,8 @@
 //! Portable inputs for a single transaction in the pinned LiteSVM runtime.
 
 mod capture;
+mod node;
+pub use node::NodeCapture;
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -26,6 +28,8 @@ use solana_transaction::versioned::VersionedTransaction;
 #[serde(deny_unknown_fields)]
 pub struct Fixture {
     pub version: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub node_capture: Option<NodeCapture>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub checks: Option<ReplayChecks>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -148,6 +152,12 @@ impl Fixture {
             self.version
         );
         ensure!(!self.name.trim().is_empty(), "fixture name is empty");
+        if self.node_capture.is_some() {
+            ensure!(
+                self.archive.is_none() && self.transaction.is_some() && self.checks.is_none(),
+                "Node candidates require a signed wire transaction in the default replay configuration"
+            );
+        }
         if self.transaction.is_some() {
             ensure!(
                 self.payer.is_none() && self.instructions.is_empty(),

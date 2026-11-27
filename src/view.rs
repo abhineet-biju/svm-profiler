@@ -20,7 +20,7 @@ mod tests {
 
     #[test]
     fn preserve_markup_inside_the_json_record() -> anyhow::Result<()> {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/fixtures");
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures");
         let fixture = Fixture::load(&dir.join("create-ata.json"))?;
         let mut report = profile(&fixture, &dir)?;
         report.name = "report </script> & <program>".to_owned();

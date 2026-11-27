@@ -57,6 +57,8 @@ td:first-child{overflow-wrap:anywhere;min-width:130px}
 .where{font:11px/1.4 var(--mono);overflow-wrap:anywhere;color:var(--muted);padding-top:2px}
 .expanded{background:#f5f8f6}.expanded td{padding:12px 15px}
 .expanded p+p{margin-top:5px}
+.excerpt{margin:5px 0 9px}.excerpt summary{font:12px var(--mono);color:var(--accent);overflow-wrap:anywhere}.excerpt pre{margin:5px 0;background:var(--paper);border:1px solid var(--line);border-radius:4px;padding:6px}
+.excerpt pre span{display:block;white-space:pre-wrap;overflow-wrap:anywhere}.excerpt .target-line{background:var(--mint);font-weight:650}
 .page{display:flex;align-items:center;gap:8px;margin-top:12px}
 .page span{margin-right:auto}.control{border:1px solid var(--line);background:white;border-radius:3px;padding:3px 9px;font-size:12px}
 .control:disabled{opacity:.4;cursor:default}
@@ -72,7 +74,7 @@ summary{cursor:pointer;font-weight:600}pre,.long{white-space:pre-wrap;overflow-w
 <body>
 <header><div class="wrap brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>SVM Profiler</div></header>
 <main class="wrap">
-<section class="intro"><div><h1 id="title"></h1><p class="meta" id="meta"></p><p class="error" id="error"></p></div><span id="status" class="status"></span></section>
+<section class="intro"><div><h1 id="title"></h1><p class="meta" id="meta"></p><p class="error" id="error"></p><p class="error" id="mismatch"></p></div><span id="status" class="status"></span></section>
 <div class="metrics">
   <div class="metric"><small>Transaction CU</small><strong id="total"></strong></div>
   <div class="metric"><small>CU mapped to source lines</small><strong id="mapped"></strong><span class="sub" id="coverage"></span></div>
@@ -135,7 +137,7 @@ const siteName = site => {
     return "PC " + pcs[0] + (pcs.length > 1 ? " +" + num(pcs.length - 1) : "");
 };
 const stackId = record => record.stack || 0;
-let frame, tab = "sites", page = 0;
+let frame, tab = "sites", page = 0, selectedPhase = null;
 const rowsPerPage = 30;
 
 function header() {
@@ -156,6 +158,18 @@ function header() {
     fact("Input SHA-256", profile.input_sha256);
     fact("Feature set SHA-256", profile.feature_set_sha256);
     for (const [id, digest] of Object.entries(profile.program_sha256)) fact("Program ELF", id + " · " + digest);
+    if (profile.sources) {
+        const count = Object.keys(profile.sources.files).length;
+        fact("Working-tree excerpts",num(count) + (count === 1 ? " Rust file" : " Rust files") + ". Local file contents may differ from the build."
+            + (profile.sources.truncated ? " Source capture reached its size limit." : ""));
+    }
+    if (profile.node_observation) {
+        const n = profile.node_observation;
+        fact("Node observation SDK",n.sdk);
+        fact("Node comparison",n.differences.length ? n.differences.join("\n") : "Recorded fields match");
+        if (n.limitations.length) fact("Node capture limitations",n.limitations.join("\n"));
+        if (n.differences.length) $("mismatch").textContent = "Replay differs from the Node capture in " + n.differences.join(", ") + ".";
+    }
     if (profile.archive) {
         const a = profile.archive;
         $("provenance-title").textContent = "Archive provenance, runtime and program binaries";
@@ -189,7 +203,7 @@ function header() {
 }
 
 function selectFrame(f) {
-    frame = f; page = 0; $("filter").value = "";
+    frame = f; page = 0; selectedPhase = null; $("filter").value = "";
     $("frame-details").hidden = false;
     for (const b of $("frames").children) b.setAttribute("aria-current", String(Number(b.dataset.index) === f.index));
     $("frame-name").textContent = "Invocation " + f.index + (names.has(f.program) ? " · " + names.get(f.program) : "");
@@ -201,7 +215,7 @@ function selectFrame(f) {
     render();
 }
 function selectTab(name) {
-    tab = name; page = 0; $("filter").value = "";
+    tab = name; page = 0; selectedPhase = null; $("filter").value = "";
     $("sites-tab").setAttribute("aria-pressed",String(tab === "sites"));
     $("syscalls-tab").setAttribute("aria-pressed",String(tab === "syscalls"));
     $("phases-tab").setAttribute("aria-pressed",String(tab === "phases"));
@@ -215,9 +229,10 @@ function pathFor(stack) {
         seen.add(stack);
         const entry = frame.stacks?.[stack-1];
         if (!entry) break;
-        const caller = entry.source.map(sourceName).find(Boolean);
-        const location = entry.source.map(where).find(Boolean);
-        chain.push([caller,location, "PC " + entry.call_pc + " → PC " + entry.target_pc].filter(Boolean).join(" · "));
+        const physical = entry.source.slice().reverse();
+        const caller = physical.map(sourceName).find(Boolean);
+        const location = physical.map(where).find(Boolean);
+        chain.push({text:[caller,location, "PC " + entry.call_pc + " → PC " + entry.target_pc].filter(Boolean).join(" · "),location:physical.find(s => s.file && s.line)});
         stack = entry.parent;
     }
     return chain.reverse();
@@ -244,13 +259,32 @@ function listPcHits(cell, site) {
     }
     cell.append(make("h3","PC × trace hits"), list, more); append();
 }
-function drawStack(cell, id) {
+function sourceExcerpt(cell, location, seen) {
+    const file = profile.sources?.files?.[location?.file], line = location?.line;
+    if (!file?.lines || !Object.hasOwn(file.lines,line)) return;
+    const key = JSON.stringify([location.file,line]);
+    if (seen.has(key)) return;
+    seen.add(key);
+    const details = make("details",null,"excerpt"), pre = make("pre");
+    details.append(make("summary","Working-tree excerpt · " + file.relative_path + ":" + line));
+    for (let i = Math.max(1,line-2); i <= line+2; i++) {
+        if (Object.hasOwn(file.lines,i)) pre.append(make("span",i + "  " + file.lines[i],i === line ? "target-line" : ""));
+    }
+    details.append(pre);
+    cell.append(details);
+}
+function drawStack(cell, id, seen) {
     const chain = pathFor(id);
-    if (chain.length) cell.append(make("p","Caller stack","small"),make("p",chain.join("\n"),"long"));
+    if (chain.length) cell.append(make("p","Caller stack","small"));
+    for (const caller of chain) {
+        cell.append(make("p",caller.text,"long"));
+        sourceExcerpt(cell,caller.location,seen);
+    }
 }
 function siteRow(site, tr) {
     const first = make("td");
     disclosure(first, siteName(site), tr, 3, cell => {
+        const excerpts = new Set();
         if (site.phase) {
             const p = site.phase;
             const evidence = (p.caller == null ? site.source : frame.stacks[p.caller-1]?.source)?.[p.source_index];
@@ -258,9 +292,12 @@ function siteRow(site, tr) {
         }
         if (site.source.length) {
             cell.append(make("h3","Source and inline frames"));
-            for (const item of site.source) cell.append(make("p",[item.function,where(item),item.phase].filter(Boolean).join(" · "),"long"));
+            for (const item of site.source) {
+                cell.append(make("p",[item.function,where(item),item.phase].filter(Boolean).join(" · "),"long"));
+                sourceExcerpt(cell,item,excerpts);
+            }
         }
-        drawStack(cell, stackId(site)); listPcHits(cell, site);
+        drawStack(cell, stackId(site),excerpts); listPcHits(cell, site);
     });
     const loc = site.source.map(where).find(Boolean);
     first.append(make("div", [loc,site.phase?.name].filter(Boolean).join(" · ") || "Unclassified", "where"));
@@ -269,6 +306,7 @@ function siteRow(site, tr) {
 function callRow(call, tr) {
     const first = make("td");
     disclosure(first, call.name, tr, 4, cell => {
+        const excerpts = new Set();
         cell.append(make("p","Register trace index " + none(call.trace_index) + " · " + num(call.guest_batch_cu) + " guest CU settled at entry","long"));
         if (call.pda_attempts != null) cell.append(make("p","PDA bump attempts " + num(call.pda_attempts),"long"));
         if (call.child_frames.length) {
@@ -279,7 +317,9 @@ function callRow(call, tr) {
             }
             cell.append(children);
         }
-        drawStack(cell, stackId(call));
+        const site = frame.sites.find(s => s.stack === call.stack && Object.hasOwn(s.pc_hits,call.pc));
+        for (const location of site?.source || []) sourceExcerpt(cell,location,excerpts);
+        drawStack(cell, stackId(call),excerpts);
     });
     if (call.pda_attempts != null) first.append(make("div",num(call.pda_attempts) + (call.pda_attempts === 1 ? " PDA bump attempt" : " PDA bump attempts"),"where"));
     tr.append(first,make("td",num(call.pc),"num"),make("td",num(call.exclusive_cu),"num"),make("td",num(call.inclusive_cu),"num"));
@@ -292,7 +332,7 @@ function phaseTable(query, area) {
     for (const p of summary.rows.filter(p => !query || p.name.toLowerCase().includes(query))) {
         const row = body.insertRow(), first = make("td");
         first.append(button(p.name,() => {
-            selectTab("sites"); $("filter").value = p.name; render();
+            selectTab("sites"); selectedPhase = p.name; $("filter").value = p.name; render();
         },"link"));
         row.append(first,make("td",num(p.guest_cu),"num"),make("td",num(p.syscall_cu),"num"),make("td","—","num"));
     }
@@ -309,7 +349,8 @@ function render() {
     $("filter").placeholder = tab === "phases" ? "Filter phases" : sites ? "Filter by function, phase, file, or PC" : "Filter by syscall or PC";
     const area = $("table-area"), pager = $("pager"); area.replaceChildren(); pager.replaceChildren();
     if (tab === "phases") { phaseTable(query,area); return; }
-    const rows = sites ? frame.sites.filter(site => !query || siteName(site).toLowerCase().includes(query) || (site.phase?.name || "Unclassified").toLowerCase().includes(query) || site.source.some(loc => [loc.function,where(loc),loc.phase].some(s => s?.toLowerCase().includes(query))) || Object.hasOwn(site.pc_hits,query))
+    const rows = sites ? frame.sites.filter(site => selectedPhase ? (site.phase?.name || "Unclassified") === selectedPhase :
+      !query || siteName(site).toLowerCase().includes(query) || (site.phase?.name || "Unclassified").toLowerCase().includes(query) || site.source.some(loc => [loc.function,where(loc),loc.phase].some(s => s?.toLowerCase().includes(query))) || Object.hasOwn(site.pc_hits,query))
       .sort((a,b) => (b.guest_cu+b.syscall_cu)-(a.guest_cu+a.syscall_cu))
       : frame.syscalls.filter(call => !query || call.name.toLowerCase().includes(query) || String(call.pc) === query);
     if (!rows.length) { area.append(make("p",query ? "No matching rows." : sites ? "No guest source sites in this invocation." : "No observed syscalls in this invocation.","empty")); return; }
@@ -348,7 +389,7 @@ else $("frames").append(make("p","No invocations recorded.","empty"));
 $("sites-tab").addEventListener("click",() => selectTab("sites"));
 $("syscalls-tab").addEventListener("click",() => selectTab("syscalls"));
 $("phases-tab").addEventListener("click",() => selectTab("phases"));
-$("filter").addEventListener("input",() => { page = 0; render(); });
+$("filter").addEventListener("input",() => { page = 0; selectedPhase = null; render(); });
 </script>
 </body>
 </html>

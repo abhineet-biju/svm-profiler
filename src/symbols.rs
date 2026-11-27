@@ -261,23 +261,37 @@ fn function_ranges(file: &object::File<'_>, text: &Range<u64>) -> BTreeMap<u64, 
 }
 
 fn phase(name: &str) -> Option<&'static str> {
-    if (name.contains(" as anchor_lang::Accounts<") || name.contains(" as anchor_lang::Accounts>"))
-        && name.ends_with(">::try_accounts")
+    if name.starts_with('<')
+        && let Some((_, implementation)) = name.rsplit_once(" as ")
+        && let Some((trait_name, method)) = implementation.split_once(">::")
     {
-        Some("Anchor account validation")
-    } else if name.contains(" as anchor_lang::AccountsExit>") && name.ends_with("::exit") {
-        Some("Anchor account exit")
-    } else if name.contains(" as anchor_lang::AccountDeserialize>::try_deserialize") {
-        Some("Anchor account deserialization")
-    } else if name.contains(" as anchor_lang::AccountSerialize>::try_serialize") {
-        Some("Anchor account serialization")
-    } else if name.contains(" as borsh::de::BorshDeserialize>::deserialize")
-        || name.contains(" as borsh::de::BorshDeserialize>::array_from_reader")
-    {
-        Some("Borsh deserialization")
-    } else if name.contains(" as borsh::ser::BorshSerialize>::serialize") {
-        Some("Borsh serialization")
-    } else if name == "pinocchio::entrypoint::deserialize"
+        let trait_name = trait_name.split('<').next().unwrap_or(trait_name);
+        let method = method.split("::<").next().unwrap_or(method);
+        let kind = match (trait_name, method) {
+            ("anchor_lang::Accounts", "try_accounts") => Some("Anchor account validation"),
+            ("anchor_lang::AccountsExit", "exit") => Some("Anchor account exit"),
+            (
+                "anchor_lang::AccountDeserialize",
+                "try_deserialize" | "try_deserialize_unchecked",
+            ) => Some("Anchor account deserialization"),
+            ("anchor_lang::AccountSerialize", "try_serialize") => {
+                Some("Anchor account serialization")
+            }
+            (
+                "borsh::de::BorshDeserialize",
+                "deserialize" | "deserialize_reader" | "array_from_reader",
+            ) => Some("Borsh deserialization"),
+            ("borsh::ser::BorshSerialize", "serialize") => Some("Borsh serialization"),
+            ("pinocchio_token::instructions::CpiWriter", _) => {
+                Some("CPI preparation and invocation")
+            }
+            _ => None,
+        };
+        if kind.is_some() {
+            return kind;
+        }
+    }
+    if name == "pinocchio::entrypoint::deserialize"
         || name.starts_with("pinocchio::entrypoint::deserialize::<")
         || name == "pinocchio::entrypoint::clone_account_view"
         || (name.starts_with("<pinocchio::entrypoint::") && name.ends_with(">::next_account"))
@@ -292,11 +306,14 @@ fn phase(name: &str) -> Option<&'static str> {
         || name.starts_with("solana_cpi::invoke")
         || name.starts_with("solana_cpi::cpi::invoke")
         || name.starts_with("solana_invoke::invoke")
-        || (name.starts_with("<pinocchio_")
-            && (name.contains(" as pinocchio_token::instructions::CpiWriter>::")
-                || name.ends_with(">::invoke")
-                || name.ends_with(">::invoke_signed"))
-            && name.contains("::instructions::"))
+        || ([
+            "<pinocchio_token::instructions::",
+            "<pinocchio_associated_token_account::instructions::",
+            "<pinocchio_system::instructions::",
+        ]
+        .iter()
+        .any(|prefix| name.starts_with(prefix))
+            && (name.ends_with(">::invoke") || name.ends_with(">::invoke_signed")))
     {
         Some("CPI preparation and invocation")
     } else if name.starts_with("solana_program_entrypoint::deserialize") {
@@ -354,6 +371,10 @@ mod tests {
             Some("Anchor account validation")
         );
         assert_eq!(phase("vault::try_accounts"), None);
+        assert_eq!(
+            phase("<<vault::A as anchor_lang::Accounts<B>>::Marker as vault::Other>::try_accounts"),
+            None
+        );
         assert_eq!(
             phase("pinocchio::entrypoint::deserialize::<255>"),
             Some("Pinocchio account parsing")

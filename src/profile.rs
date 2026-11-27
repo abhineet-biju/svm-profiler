@@ -28,14 +28,27 @@ pub struct Profile {
     pub feature_set_sha256: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub archive: Option<crate::archive::ImportProvenance>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub node_observation: Option<ObservationCheck>,
     pub input_sha256: String,
     pub program_sha256: BTreeMap<String, String>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub synthetic_program_rent: BTreeMap<String, u64>,
     pub transaction_cu: u64,
     pub unattributed_cu: u64,
     pub source_line_cu: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sources: Option<crate::source::SourceExcerpts>,
     pub outcome: Outcome,
     pub frames: Vec<Invocation>,
     pub logs: Vec<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ObservationCheck {
+    pub sdk: String,
+    pub limitations: Vec<String>,
+    pub differences: Vec<&'static str>,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
@@ -55,6 +68,8 @@ pub struct Invocation {
     pub depth: usize,
     pub program: String,
     pub instruction_hex: String,
+    pub succeeded: Option<bool>,
+    pub last_pc: Option<u64>,
     pub inclusive_cu: Option<u64>,
     pub exclusive_cu: Option<u64>,
     pub guest_cu: u64,
@@ -109,7 +124,16 @@ pub fn profile(fixture: &Fixture, directory: &Path) -> Result<Profile> {
             fs::read(&path).with_context(|| format!("read symbols {}", path.display()))?,
         );
     }
+    let node_observation = fixture
+        .node_capture
+        .as_ref()
+        .map(|capture| ObservationCheck {
+            sdk: capture.sdk.clone(),
+            limitations: capture.limitations.clone(),
+            differences: capture.differences(&run),
+        });
     let mut profile = from_run(&fixture.name, run, &symbols)?;
+    profile.node_observation = node_observation;
     profile.archive.clone_from(&fixture.archive);
     Ok(profile)
 }
@@ -203,14 +227,17 @@ pub fn from_run(name: &str, run: Run, sidecars: &BTreeMap<String, Vec<u8>>) -> R
     Ok(Profile {
         version: 1,
         archive: None,
+        node_observation: None,
         name: name.into(),
         runtime: RUNTIME,
         slot: run.clock.slot,
         feature_set_sha256: run.feature_set_sha256,
         input_sha256: run.input_sha256,
         program_sha256,
+        synthetic_program_rent: run.synthetic_program_rent,
         transaction_cu: total,
         unattributed_cu,
+        sources: None,
         source_line_cu: frames
             .iter()
             .flat_map(|f| &f.sites)
@@ -341,7 +368,7 @@ fn attribute(
             pc_hits: group.into_iter().map(|(pc, c)| (pc, c.visits)).collect(),
         })
         .collect();
-    let phases = crate::phases::summarize(&stacks, &mut sites, syscall_cu, runtime_cu);
+    let phases = crate::phases::summarize(&stacks, &mut sites, syscall_cu, runtime_cu)?;
     Ok(Invocation {
         phases,
         index: frame.index,
@@ -349,6 +376,8 @@ fn attribute(
         depth: frame.depth,
         program: frame.program_id,
         instruction_hex: hex::encode(frame.instruction_data),
+        succeeded: meter.map(|m| m.succeeded),
+        last_pc: frame.pcs.last().copied(),
         inclusive_cu: meter.map(|m| m.inclusive_cu),
         exclusive_cu: own,
         guest_cu,
