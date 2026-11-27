@@ -1,0 +1,84 @@
+{
+  "signature": "3qbnJJTaUyt55McWJ5Ty9RsykGzCZvCjbgDzAUXK3EEBLdquUjmZ6fdYdWKEFbeqA5PQEUhp5SFDH6t9HuFh41iB",
+  "slot": 474584245,
+  "index": 595,
+  "heap_bytes": 32768,
+  "wire_sha256": "cfcc1759c2928a7dd84193cb6d81b2b1f83d3d3a73025e440e1e09d4a4d88077",
+  "fixture_sha256": "bef4c3a14fc5e58a210cbb08d733189151947af6608d4a03fb9f39551cf2c882",
+  "capture": {
+    "signature": "3qbnJJTaUyt55McWJ5Ty9RsykGzCZvCjbgDzAUXK3EEBLdquUjmZ6fdYdWKEFbeqA5PQEUhp5SFDH6t9HuFh41iB",
+    "slot": 474584245,
+    "index": 595,
+    "start": 474584245,
+    "programdata_context": 474584247,
+    "block_ancestry": [
+      [
+        474584245,
+        474584244,
+        "FZZcTLBBQ2Q9fQELhdpNYkiCa8FsQ4kzBMfTLFjEM7yi"
+      ],
+      [
+        474584246,
+        474584245,
+        "3wTD3bAVYp1jDQUfACwGdCqoDWg5qC7cc2psyk2Racfi"
+      ],
+      [
+        474584247,
+        474584246,
+        "7jeYu2jjP2VuhbGNVNGsewiHgiC28UgGFNxr9ysVipYN"
+      ]
+    ],
+    "observed_writes": [],
+    "CU": 56680,
+    "outcome": {
+      "InstructionError": [
+        3,
+        {
+          "Custom": 6001
+        }
+      ]
+    },
+    "recent_hash_in_post_sysvar": true,
+    "restored_fee": 6167,
+    "programdata_keys": [
+      "38LsgtagLRfNta9SQx4HwjVaJnpVn6p4vdLiyJtmkn3t",
+      "3gvYRKWyXRR9xKWe1ZjPhLY5ZJRN7KDB4rFZFGoJfFk2",
+      "4Ec7ZxZS6Sbdg5UGSLHbAnM7GQHp2eFd4KYWRexAipQT",
+      "DoU57AYuPFu2QU514RktNPG22QhApEjnKxnBcu4BHDTY",
+      "HzD2cCXXT3UQNjMMY6kDv9w6gZ9qquSdfoGXrLL3LXx"
+    ],
+    "genesis_hash": "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d"
+  },
+  "audit": {
+    "slot": 474584245,
+    "index": 595,
+    "signature": "3qbnJJTaUyt55McWJ5Ty9RsykGzCZvCjbgDzAUXK3EEBLdquUjmZ6fdYdWKEFbeqA5PQEUhp5SFDH6t9HuFh41iB",
+    "error": {
+      "InstructionError": [
+        3,
+        {
+          "Custom": 6001
+        }
+      ]
+    },
+    "cu": 56680,
+    "suffixTransactions": 1218,
+    "blockRewardRows": 3,
+    "programdata": 5,
+    "messageKeys": 24,
+    "ALTs": 2,
+    "emptyPostAccounts": [
+      "jitodontfront111111111111111111111111111123"
+    ],
+    "feeRestored": 6167,
+    "observed_writes": [],
+    "qualification": null,
+    "program_sha256": {
+      "CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK": "e9ae00f7bdfa3b104595e68b3e328d108029e16af3ba4fb1f3968210178ffc5c",
+      "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4": "2565072a9fd6a4cee2e824136cb43d0a7dc23504045048cecd93c72e5f6dc573",
+      "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA": "8190d3f7ceb6cb7a7a8d8924bff89f9f611e15ce1f806f2b6237f3311a98f697",
+      "9c9Ssd31SMBNhqfsWgFqGcKxNjaB7jwfpLLcG2Wz6DEC": "ed469b43a3dd6a1925bd7e8f8483b9b9f385e027f7582573a6c587259bb73be3",
+      "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb": "15a2e615a42e20f31714bbaaee43002ae6f1cda2e8d7118243117ab3c1342e2d"
+    }
+  }
+}

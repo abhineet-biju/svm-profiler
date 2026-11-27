@@ -1,0 +1,145 @@
+{
+  "signature": "3ChcTzwZbJhTJYwDTWxCmJqYijjJh1yJHWvqdSBXfQRBN9NoENkNt1pFryiCzYFxbdcG8C9uAYANwKyKLkqMGsvm",
+  "slot": 474581697,
+  "index": 282,
+  "heap_bytes": 32768,
+  "wire_sha256": "957becf61f23320b834b1fc7358b9f51985cb29ec7c1d2e731c0dcd24703c850",
+  "fixture_sha256": "f2f90a9b1b2d11a2ea43273171535bce128292549a6285387d1265dde440ef0c",
+  "capture": {
+    "slot": 474581697,
+    "index": 282,
+    "blockTime": 1795789263,
+    "keys": {
+      "HHYSHiAhevYkSUgwhoAQwVk9nybKzpT1VMMdo5yo6PQC": {
+        "source": "parent-finalized-bank",
+        "snapshot": 474581696,
+        "slot_prefix_transactions": 282
+      },
+      "BWJyHevXoa6rN2uL3pLyLaTbkePFEHHYJC6uNLEWEJU5": {
+        "source": "parent-finalized-bank",
+        "snapshot": 474581696,
+        "slot_prefix_transactions": 282
+      },
+      "H5H5kzhFPW6qpNG111D9DeEvSr6MLGeLGS92PURXVp2a": {
+        "source": "parent-finalized-bank",
+        "snapshot": 474581696,
+        "slot_prefix_transactions": 282
+      },
+      "ComputeBudget111111111111111111111111111111": {
+        "source": "parent-finalized-bank",
+        "snapshot": 474581696,
+        "slot_prefix_transactions": 282
+      },
+      "BGUMAp9Gq7iTEuizy4pqaxsTyUCBK68MDfK752saRPUY": {
+        "source": "parent-finalized-bank",
+        "snapshot": 474581696,
+        "slot_prefix_transactions": 282
+      },
+      "fWAMMB5H6ceYz9AktD6DBnKp41h8oUxaq1o7yzgYFPP": {
+        "source": "prebalance-absence"
+      },
+      "H8BpcCQazvFxVZRqCzPpHupEzCzPUhLNzDRdyuAejhjj": {
+        "source": "parent-finalized-bank",
+        "snapshot": 474581696,
+        "slot_prefix_transactions": 282
+      },
+      "mnoopTCrg4p8ry25e4bcWA9XZjbNjMTfgYVGGEdRsf3": {
+        "source": "parent-finalized-bank",
+        "snapshot": 474581696,
+        "slot_prefix_transactions": 282
+      },
+      "mcmt6YrQEMKw8Mw43FmpRLmf7BqRnFMKmAcbxE3xkAW": {
+        "source": "parent-finalized-bank",
+        "snapshot": 474581696,
+        "slot_prefix_transactions": 282
+      },
+      "11111111111111111111111111111111": {
+        "source": "parent-finalized-bank",
+        "snapshot": 474581696,
+        "slot_prefix_transactions": 282
+      },
+      "7PpG17hFbP5bpKerja5uhSnvuiLCjirMPtrXS2zioGsH": {
+        "source": "prebalance-absence"
+      },
+      "83iv5aV9kmVmpxoLD6jDhzKUzQeWna2hcMsjyvCRvnEv": {
+        "source": "prebalance-absence"
+      },
+      "BC12Afrr3vNmzoq5UpuzM35QqL9KEfdyBdJZzFeCyD2E": {
+        "source": "prebalance-absence"
+      },
+      "EsHyFEvuP7Gc47QFMkXdp1xamsQmuMguTpgfF5RujAqX": {
+        "source": "prebalance-absence"
+      },
+      "2uTjvKBXQWDtyPSJtF2VxxsBStWNbXaWLwsWLmzuS2Sd": {
+        "source": "prebalance-absence"
+      },
+      "6w4TgRH2m5ce5iSToREbAJi9C2sLAcguLU16oCz9tFHd": {
+        "source": "prebalance-absence"
+      },
+      "4Qw6bpbtf5ni9YqR66XtFwowkYDCXRmPo97PZ5xYhJ7M": {
+        "source": "prebalance-absence"
+      },
+      "SysvarC1ock11111111111111111111111111111111": {
+        "source": "nearby-sysvar",
+        "snapshot": 474581699
+      },
+      "SysvarRent111111111111111111111111111111111": {
+        "source": "nearby-sysvar",
+        "snapshot": 474581699
+      },
+      "SysvarEpochSchedu1e111111111111111111111111": {
+        "source": "nearby-sysvar",
+        "snapshot": 474581699
+      },
+      "BuBmqo7ehiQf5svTpw54air9bveqqFZQV9BjX277rqm7": {
+        "source": "finalized-programdata",
+        "snapshot": 474582725,
+        "most_recent_signature_slot": 463294550,
+        "executable": "BGUMAp9Gq7iTEuizy4pqaxsTyUCBK68MDfK752saRPUY",
+        "sha256": "16b81111091b1a9d156f4e1e5f220ecb17cf17ba6646090d8fd80661d74c05f0"
+      },
+      "AqiaQQ7cbMKkypzEtRjp1SK2oV5bJELv4QoYCcPgNCMA": {
+        "source": "finalized-programdata",
+        "snapshot": 474582732,
+        "most_recent_signature_slot": 339787184,
+        "executable": "mnoopTCrg4p8ry25e4bcWA9XZjbNjMTfgYVGGEdRsf3",
+        "sha256": "fdeacc624d52b6d4d2e8eea2aa9a085abb464450e74a03d972cedb17c1ef4d29"
+      },
+      "EoHNeYc7mQJzb91fqLBtaMHiVdc4VcjDjZYZ7iCr9wFB": {
+        "source": "finalized-programdata",
+        "snapshot": 474582736,
+        "most_recent_signature_slot": 339792668,
+        "executable": "mcmt6YrQEMKw8Mw43FmpRLmf7BqRnFMKmAcbxE3xkAW",
+        "sha256": "e126a13f0e84b2b934cdda2eb754e6297cd668c2f0c6612477bfefa2c2dcc3e5"
+      }
+    }
+  },
+  "audit": {
+    "signature": "3ChcTzwZbJhTJYwDTWxCmJqYijjJh1yJHWvqdSBXfQRBN9NoENkNt1pFryiCzYFxbdcG8C9uAYANwKyKLkqMGsvm",
+    "slot": 474581697,
+    "index": 282,
+    "keys": 17,
+    "alts": 0,
+    "ed25519": true,
+    "explicit_account_reads": 9,
+    "absent_inferred_from_zero_prebalance": [
+      "fWAMMB5H6ceYz9AktD6DBnKp41h8oUxaq1o7yzgYFPP",
+      "7PpG17hFbP5bpKerja5uhSnvuiLCjirMPtrXS2zioGsH",
+      "83iv5aV9kmVmpxoLD6jDhzKUzQeWna2hcMsjyvCRvnEv",
+      "BC12Afrr3vNmzoq5UpuzM35QqL9KEfdyBdJZzFeCyD2E",
+      "EsHyFEvuP7Gc47QFMkXdp1xamsQmuMguTpgfF5RujAqX",
+      "2uTjvKBXQWDtyPSJtF2VxxsBStWNbXaWLwsWLmzuS2Sd",
+      "6w4TgRH2m5ce5iSToREbAJi9C2sLAcguLU16oCz9tFHd",
+      "4Qw6bpbtf5ni9YqR66XtFwowkYDCXRmPo97PZ5xYhJ7M"
+    ],
+    "programdata_sha256_padded_elf": {
+      "BGUMAp9Gq7iTEuizy4pqaxsTyUCBK68MDfK752saRPUY": "3d75d7c63ed8a80aba9ca065914605b2fb7a6510f71fdf681805b03b6f114cb1",
+      "mnoopTCrg4p8ry25e4bcWA9XZjbNjMTfgYVGGEdRsf3": "10d275edf5a3181eb4ac187c07d37efd0279c7a6fe0cb222b1ac97804bc14b8b",
+      "mcmt6YrQEMKw8Mw43FmpRLmf7BqRnFMKmAcbxE3xkAW": "fd55664396a9589330bed7e9e0c6b579781744d53f4602d2f0cfb2eacb69fcc5"
+    },
+    "previous_transactions": 282,
+    "any_writable_intersections": [],
+    "outcome": null,
+    "cu": 63176
+  }
+}

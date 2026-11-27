@@ -1,0 +1,213 @@
+{
+  "signature": "2oSie4JENEqecvYUY948Vv72Fn59Jkk5z9riB5Lu1puYDyVuytYmpx1mP6Bg5BXHeUTyGunA2VyFnZefUxCU3JRS",
+  "slot": 474581697,
+  "index": 350,
+  "heap_bytes": 32768,
+  "wire_sha256": "9e1e5b6425091d1b11761da63fe5f7cc286275d4888c97604511edb9540ca4ca",
+  "fixture_sha256": "eeb09ba36e0ab6241caab7e1ab6bccdc611e69219b41a6dfce1b48eb0dc7dd33",
+  "capture": {
+    "slot": 474581697,
+    "index": 350,
+    "blockTime": 1795789263,
+    "keys": {
+      "11111111111111111111111111111111": {
+        "source": "parent-finalized-bank",
+        "snapshot": 474581696,
+        "slot_prefix_transactions": 350
+      },
+      "mcmt6YrQEMKw8Mw43FmpRLmf7BqRnFMKmAcbxE3xkAW": {
+        "source": "parent-finalized-bank",
+        "snapshot": 474581696,
+        "slot_prefix_transactions": 350
+      },
+      "BGUMAp9Gq7iTEuizy4pqaxsTyUCBK68MDfK752saRPUY": {
+        "source": "parent-finalized-bank",
+        "snapshot": 474581696,
+        "slot_prefix_transactions": 350
+      },
+      "9xmJoE1NQhwFQtCjeyuJskFLbRxREUMd9F1jZXqmkki4": {
+        "source": "prebalance-absence"
+      },
+      "H5H5kzhFPW6qpNG111D9DeEvSr6MLGeLGS92PURXVp2a": {
+        "source": "replay-282-required",
+        "parent_snapshot": 474581696
+      },
+      "FRb1zLR9BGkYjVNfJYCXwnGadmwShgwyGyMnGqdaKNzZ": {
+        "source": "parent-finalized-bank",
+        "snapshot": 474581696,
+        "slot_prefix_transactions": 350
+      },
+      "56QUUdJ8bSu5Ktbx6ZtC7iyxeetJob3e4nmVgdLasDR": {
+        "source": "prebalance-absence"
+      },
+      "HHYSHiAhevYkSUgwhoAQwVk9nybKzpT1VMMdo5yo6PQC": {
+        "source": "replay-282-required",
+        "parent_snapshot": 474581696
+      },
+      "5sJzLE14DT9yLeMgHGGyUCanvmtwCGvN1VhKjyyLSehD": {
+        "source": "prebalance-absence"
+      },
+      "9DUjfm5YSbNHN9EqtfhRVHVKqMpkRPetc8WuxisqkefX": {
+        "source": "prebalance-absence"
+      },
+      "7FxxCfmPmyX1v7P3tUVXcCfEjTBcjKer2hDHKZQsK5UA": {
+        "source": "prebalance-absence"
+      },
+      "6U34EJ79yNBLyHUgMsPmQJag4fgKMfNxENZZQgio32cF": {
+        "source": "parent-finalized-bank",
+        "snapshot": 474581696,
+        "slot_prefix_transactions": 350
+      },
+      "Gz9o1yxV5kVfyC53fFu7StTVeetPZWa2sohzvxJiLxMP": {
+        "source": "parent-finalized-bank",
+        "snapshot": 474581696,
+        "slot_prefix_transactions": 350
+      },
+      "mnoopTCrg4p8ry25e4bcWA9XZjbNjMTfgYVGGEdRsf3": {
+        "source": "parent-finalized-bank",
+        "snapshot": 474581696,
+        "slot_prefix_transactions": 350
+      },
+      "GYx3dbTnTqKy3YTQJWHVkRN7uuJHVJjbPAZ5DzYo7Gnz": {
+        "source": "parent-finalized-bank",
+        "snapshot": 474581696,
+        "slot_prefix_transactions": 350
+      },
+      "Sysvar1nstructions1111111111111111111111111": {
+        "source": "runtime-instructions-sysvar"
+      },
+      "5QhttAVZrpwUpYbd8VLiN86Sqkdy1xkN1Hqi59hjdE78": {
+        "source": "prebalance-absence"
+      },
+      "GXuh8AdvPAgfqKFxfuGwDpt1RAGQw9TWyuQP3tcNUYwC": {
+        "source": "prebalance-absence"
+      },
+      "7oiBcB3XNzni44ZhXeDtePNEGnT2ZAmYtwDyMHqUpvc6": {
+        "source": "parent-finalized-bank",
+        "snapshot": 474581696,
+        "slot_prefix_transactions": 350
+      },
+      "H9ugDakxgDw21wMuYFr35dgpLCRx6GAu3iGzpWzDaYw4": {
+        "source": "prebalance-absence"
+      },
+      "DHV45VXX4pEjTRzXQz2SVHC3EScM9j7u2ncvDwdZLB4J": {
+        "source": "parent-finalized-bank",
+        "snapshot": 474581696,
+        "slot_prefix_transactions": 350
+      },
+      "DCVaShcvqDGHVUG8jRyaW4bEL3FnSjXLZv2SN4Nth4uT": {
+        "source": "prebalance-absence"
+      },
+      "Ed25519SigVerify111111111111111111111111111": {
+        "source": "parent-finalized-bank",
+        "snapshot": 474581696,
+        "slot_prefix_transactions": 350
+      },
+      "H8BpcCQazvFxVZRqCzPpHupEzCzPUhLNzDRdyuAejhjj": {
+        "source": "parent-finalized-bank",
+        "snapshot": 474581696,
+        "slot_prefix_transactions": 350
+      },
+      "BWJyHevXoa6rN2uL3pLyLaTbkePFEHHYJC6uNLEWEJU5": {
+        "source": "replay-282-required",
+        "parent_snapshot": 474581696
+      },
+      "ComputeBudget111111111111111111111111111111": {
+        "source": "parent-finalized-bank",
+        "snapshot": 474581696,
+        "slot_prefix_transactions": 350
+      },
+      "SysvarC1ock11111111111111111111111111111111": {
+        "source": "nearby-sysvar",
+        "snapshot": 474581699
+      },
+      "SysvarRent111111111111111111111111111111111": {
+        "source": "nearby-sysvar",
+        "snapshot": 474581699
+      },
+      "SysvarEpochSchedu1e111111111111111111111111": {
+        "source": "nearby-sysvar",
+        "snapshot": 474581699
+      },
+      "EoHNeYc7mQJzb91fqLBtaMHiVdc4VcjDjZYZ7iCr9wFB": {
+        "source": "finalized-programdata",
+        "snapshot": 474583189,
+        "most_recent_signature_slot": 339792668,
+        "executable": "mcmt6YrQEMKw8Mw43FmpRLmf7BqRnFMKmAcbxE3xkAW",
+        "sha256": "e126a13f0e84b2b934cdda2eb754e6297cd668c2f0c6612477bfefa2c2dcc3e5"
+      },
+      "BuBmqo7ehiQf5svTpw54air9bveqqFZQV9BjX277rqm7": {
+        "source": "finalized-programdata",
+        "snapshot": 474583194,
+        "most_recent_signature_slot": 463294550,
+        "executable": "BGUMAp9Gq7iTEuizy4pqaxsTyUCBK68MDfK752saRPUY",
+        "sha256": "16b81111091b1a9d156f4e1e5f220ecb17cf17ba6646090d8fd80661d74c05f0"
+      },
+      "9aQWA8UfjCyRFZQ8aXysTKq4DXBhx71Mudg5h8w3dcWn": {
+        "source": "finalized-programdata",
+        "snapshot": 474583199,
+        "most_recent_signature_slot": 468477425,
+        "executable": "Gz9o1yxV5kVfyC53fFu7StTVeetPZWa2sohzvxJiLxMP",
+        "sha256": "4164369aa270dc839546c716d1aad8de03ce88d4996af0846f9f57753504783c"
+      },
+      "AqiaQQ7cbMKkypzEtRjp1SK2oV5bJELv4QoYCcPgNCMA": {
+        "source": "finalized-programdata",
+        "snapshot": 474583203,
+        "most_recent_signature_slot": 339787184,
+        "executable": "mnoopTCrg4p8ry25e4bcWA9XZjbNjMTfgYVGGEdRsf3",
+        "sha256": "fdeacc624d52b6d4d2e8eea2aa9a085abb464450e74a03d972cedb17c1ef4d29"
+      }
+    }
+  },
+  "audit": {
+    "signature": "2oSie4JENEqecvYUY948Vv72Fn59Jkk5z9riB5Lu1puYDyVuytYmpx1mP6Bg5BXHeUTyGunA2VyFnZefUxCU3JRS",
+    "slot": 474581697,
+    "index": 350,
+    "keys": 26,
+    "alts": 1,
+    "ed25519": true,
+    "explicit_account_reads": 16,
+    "absent_inferred_from_zero_prebalance": [
+      "7FxxCfmPmyX1v7P3tUVXcCfEjTBcjKer2hDHKZQsK5UA",
+      "9xmJoE1NQhwFQtCjeyuJskFLbRxREUMd9F1jZXqmkki4",
+      "GXuh8AdvPAgfqKFxfuGwDpt1RAGQw9TWyuQP3tcNUYwC",
+      "5sJzLE14DT9yLeMgHGGyUCanvmtwCGvN1VhKjyyLSehD",
+      "DCVaShcvqDGHVUG8jRyaW4bEL3FnSjXLZv2SN4Nth4uT",
+      "56QUUdJ8bSu5Ktbx6ZtC7iyxeetJob3e4nmVgdLasDR",
+      "H9ugDakxgDw21wMuYFr35dgpLCRx6GAu3iGzpWzDaYw4",
+      "9DUjfm5YSbNHN9EqtfhRVHVKqMpkRPetc8WuxisqkefX",
+      "5QhttAVZrpwUpYbd8VLiN86Sqkdy1xkN1Hqi59hjdE78"
+    ],
+    "programdata_sha256_padded_elf": {
+      "Gz9o1yxV5kVfyC53fFu7StTVeetPZWa2sohzvxJiLxMP": "774cdd517e22c192ad959c19f265f9f9dbac0c398d3e1b10ffbf3cf6e9089ad6",
+      "BGUMAp9Gq7iTEuizy4pqaxsTyUCBK68MDfK752saRPUY": "3d75d7c63ed8a80aba9ca065914605b2fb7a6510f71fdf681805b03b6f114cb1",
+      "mnoopTCrg4p8ry25e4bcWA9XZjbNjMTfgYVGGEdRsf3": "10d275edf5a3181eb4ac187c07d37efd0279c7a6fe0cb222b1ac97804bc14b8b",
+      "mcmt6YrQEMKw8Mw43FmpRLmf7BqRnFMKmAcbxE3xkAW": "fd55664396a9589330bed7e9e0c6b579781744d53f4602d2f0cfb2eacb69fcc5"
+    },
+    "previous_transactions": 350,
+    "any_writable_intersections": [
+      [
+        282,
+        "BWJyHevXoa6rN2uL3pLyLaTbkePFEHHYJC6uNLEWEJU5"
+      ],
+      [
+        282,
+        "H5H5kzhFPW6qpNG111D9DeEvSr6MLGeLGS92PURXVp2a"
+      ],
+      [
+        282,
+        "HHYSHiAhevYkSUgwhoAQwVk9nybKzpT1VMMdo5yo6PQC"
+      ]
+    ],
+    "outcome": null,
+    "cu": 117466
+  },
+  "predecessor": {
+    "case": "bubblegum-transfer",
+    "addresses": [
+      "HHYSHiAhevYkSUgwhoAQwVk9nybKzpT1VMMdo5yo6PQC",
+      "BWJyHevXoa6rN2uL3pLyLaTbkePFEHHYJC6uNLEWEJU5",
+      "H5H5kzhFPW6qpNG111D9DeEvSr6MLGeLGS92PURXVp2a"
+    ]
+  }
+}

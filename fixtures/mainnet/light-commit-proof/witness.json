@@ -1,0 +1,103 @@
+{
+  "signature": "RUNWjzkQCV4WBiHCfAxAXF53o4HvdF3uFBtYU8HNBRRUJoC5DKtMNmRtM8awNduDZPVqcpYHRr62DhUbUYzKa9R",
+  "slot": 474581158,
+  "index": 131,
+  "heap_bytes": 32768,
+  "wire_sha256": "0fcf31cdec31804c3a7331ef69ddb06ce3d264030d7fa4940b043d0db5945ca7",
+  "fixture_sha256": "22e2c2e4299f50659fc170a525b308df07601d040cdb61414fd2d8d22c0fbe7f",
+  "capture": {
+    "signature": "RUNWjzkQCV4WBiHCfAxAXF53o4HvdF3uFBtYU8HNBRRUJoC5DKtMNmRtM8awNduDZPVqcpYHRr62DhUbUYzKa9R",
+    "slot": 474581158,
+    "index": 131,
+    "start": 474581155,
+    "programdata_floor": 474581096,
+    "observed_writes": [],
+    "block_ancestry": [
+      [
+        474581156,
+        474581155,
+        "7kfCw7FGV5Xv1pcRPgx9yUDCp5xgu3jiy7oWKvaYKHU9"
+      ],
+      [
+        474581157,
+        474581156,
+        "8rq1mND9Rw9fwcGiMTjQFpuoxrgTTh8ARssHbr9UxfYF"
+      ],
+      [
+        474581158,
+        474581157,
+        "6GQCGEJvSrjdrySx53AGZSoso5ahARc1rZVsRYfYkaYg"
+      ]
+    ],
+    "outcome": null,
+    "CU": 171043,
+    "programdata_keys": [
+      "CyXYH8FjQgDnW32c5FiJrKsP5gwoqpaEPL6nHt5GGMMz",
+      "FUpfxgD5aWVVhny5XeXKwd4m5hKN9dzGh78pRX6x7xNd",
+      "Hohi6858RKfUZaS3BGTgKyX2Qt2wEDNey2aPZTXUChQz"
+    ],
+    "genesis_hash": "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d"
+  },
+  "audit": {
+    "slot": 474581158,
+    "sig": "RUNWjzkQCV4WBiHCfAxAXF53o4HvdF3uFBtYU8HNBRRUJoC5DKtMNmRtM8awNduDZPVqcpYHRr62DhUbUYzKa9R",
+    "wire_sha256": "0fcf31cdec31804c3a7331ef69ddb06ce3d264030d7fa4940b043d0db5945ca7",
+    "message_keys": 13,
+    "alts": 0,
+    "programdata": {
+      "SySTEM1eSU2p4BGQfQpimFEWWSC1XDFeun3Nqzz3rT7": {
+        "slot": 405925653,
+        "account_bytes": 766869,
+        "elf_bytes_including_reserved": 766824,
+        "elf_payload_sha256": "b3a53d6e4f4bb59cda6c677112ce2810242cddf98bc9851d05971c92e3c11885",
+        "programdata_sha256": "023ac0497ad435f9291eaca9abf1ec6b4aabd9692237d2758a9c63874670ad85"
+      },
+      "compr6CUsB5m2jS4Y3831ztGSTnDpnKJTKS95d64XVq": {
+        "slot": 450087703,
+        "account_bytes": 893173,
+        "elf_bytes_including_reserved": 893128,
+        "elf_payload_sha256": "274f8a37b3da762d9db750738d1c3d55621f4644e705a379dfe3151556543740",
+        "programdata_sha256": "869ed165840d47589a907de7341517d358d2827d18fee9e8bb9c4ffaba6bad05"
+      },
+      "ccvrfu3fSpbnPLiUqdWAt85Zn9nq96ekwGTbHqGtdgQ": {
+        "slot": 469452966,
+        "account_bytes": 386845,
+        "elf_bytes_including_reserved": 386800,
+        "elf_payload_sha256": "ad36523ad1f3ed75bd6c46924bad65e04945008994470979eb72949450f450c0",
+        "programdata_sha256": "ec67cb732ef33030988a45f586025812bcfca99b4b5200c8a2a3085db08408ce"
+      }
+    },
+    "native": [
+      "11111111111111111111111111111111",
+      "ComputeBudget111111111111111111111111111111"
+    ],
+    "stated_absent": [
+      "JEwC9hjj9yfWCQZQsMvy8zG92CcThefPxEp5T63UCFD",
+      "HwXnGK3tPkkVY6P439H2p68AxpeuWXd5PcrAxFpbmfbA"
+    ],
+    "intervening_transactions": 1174,
+    "unresolved_writes": [],
+    "earlier_programdata_history": {
+      "CyXYH8FjQgDnW32c5FiJrKsP5gwoqpaEPL6nHt5GGMMz": [
+        474581096,
+        19
+      ],
+      "Hohi6858RKfUZaS3BGTgKyX2Qt2wEDNey2aPZTXUChQz": [
+        474581096,
+        19
+      ],
+      "FUpfxgD5aWVVhny5XeXKwd4m5hKN9dzGh78pRX6x7xNd": [
+        474581096,
+        4
+      ]
+    },
+    "bank_adjusted": {
+      "slot": 474581158,
+      "epoch_start_timestamp": 1795736495,
+      "epoch": 1098,
+      "leader_schedule_epoch": 1099,
+      "unix_timestamp": 1795789147
+    },
+    "executable_unmodified": true
+  }
+}

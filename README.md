@@ -90,7 +90,11 @@ These are execution CU for the supplied inputs. Elapsed validator CPU time, land
 
 The importer records missing sysvars, the Clock source, and assumptions about the historical runtime. Receipt verification compares the original signed wire to the supplied fixture and checks the recorded fields, including CU and balances. An unavailable field is marked unrecorded. Matching a receipt establishes agreement on those observations. The pinned runtime and a historical bank can still differ. [Helius account-history format](https://www.helius.dev/docs/rpc/historical-accounts) · [Solana transaction metadata](https://solana.com/docs/rpc/http/gettransaction)
 
+`verify-receipt` also checks raw amounts, mints and any recorded token owners and program IDs in `preTokenBalances` and `postTokenBalances`. `export-post-accounts FIXTURE RECEIPT ADDRESS...` exports named message accounts after a receipt-checked replay, including fee and rollback effects. Use these bytes as a later transaction’s inputs once the intervening ledger history establishes which writes apply. A fixture can specify `feature_activations` as a map of additional known gate IDs to their activation slots. The runner rebuilds both VM caches before loading the guest programs.
+
 ## Reproduce the accuracy checks
+
+The [finalized mainnet corpus](fixtures/mainnet/README.md) includes real signed Bubblegum, Light Protocol, Titan and Jupiter transactions, their receipts, historical input bytes, and the dependency between two transfers in the same block.
 
 The [external protocol corpus](fixtures/protocols/README.md) covers Meteora DAMM v2, Squads v4, Solana Foundation Subscriptions and P-Token, including depth-four CPI, policy denial, fee and rollback checks, VM budget exhaustion, and enlarged heaps. The [profiler comparison](benchmarks/README.md) runs Pina, svmScope and Camshaft on the same corpus and lists agreement for each supported measurement.
 
