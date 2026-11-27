@@ -11,3 +11,4 @@ jobs:
       - run: cargo +1.97.1 fmt --check
       - run: cargo +1.97.1 clippy --locked --all-targets --all-features -- -D warnings
       - run: cargo +1.97.1 test --locked --all-targets
+      - run: python3 -B -m unittest discover -s scripts -p 'test_*.py'
