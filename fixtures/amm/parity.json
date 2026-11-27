@@ -1,0 +1,83 @@
+{
+  "validator": "solana-test-validator 4.2.2 (src:c9c6f328; feat:21b0d33a, client:Agave)",
+  "reports": [
+    {
+      "name": "Pinocchio AMM swap",
+      "slot": 440208002,
+      "reference_error": null,
+      "validator_error": null,
+      "reference_cu": 20466,
+      "validator_cu": 20466,
+      "logs_equal": true,
+      "accounts_checked": 9,
+      "genesis_differences": {},
+      "post_state_differences": {},
+      "feature_differences": [],
+      "reference_clock": {
+        "epoch": 0,
+        "epoch_start_timestamp": 0,
+        "leader_schedule_epoch": 0,
+        "slot": 440208000,
+        "unix_timestamp": 0
+      },
+      "validator_clock": {
+        "slot": 440208002,
+        "epoch_start_timestamp": 1795777355,
+        "epoch": 1019,
+        "leader_schedule_epoch": 1020,
+        "unix_timestamp": 1795777355
+      },
+      "different_sysvar_data_before_simulation": [
+        "SysvarC1ock11111111111111111111111111111111",
+        "SysvarEpochRewards1111111111111111111111111",
+        "SysvarEpochSchedu1e111111111111111111111111",
+        "SysvarFees111111111111111111111111111111111",
+        "SysvarRecentB1ockHashes11111111111111111111",
+        "SysvarS1otHashes111111111111111111111111111",
+        "SysvarS1otHistory11111111111111111111111111",
+        "SysvarStakeHistory1111111111111111111111111"
+      ],
+      "fixture_sha256": "6a7d3c6e0ba9b7874748eb4415ab9c7bc77b8dd0be89719d8fa561ea96ce794d",
+      "release_elf_sha256": "8470eab1a470a14e831e107fa796db1340c541c205ecc6bef148062816068b7b"
+    },
+    {
+      "name": "Anchor AMM swap",
+      "slot": 440208002,
+      "reference_error": null,
+      "validator_error": null,
+      "reference_cu": 28593,
+      "validator_cu": 28593,
+      "logs_equal": true,
+      "accounts_checked": 9,
+      "genesis_differences": {},
+      "post_state_differences": {},
+      "feature_differences": [],
+      "reference_clock": {
+        "epoch": 0,
+        "epoch_start_timestamp": 0,
+        "leader_schedule_epoch": 0,
+        "slot": 440208000,
+        "unix_timestamp": 0
+      },
+      "validator_clock": {
+        "slot": 440208002,
+        "epoch_start_timestamp": 1795777381,
+        "epoch": 1019,
+        "leader_schedule_epoch": 1020,
+        "unix_timestamp": 1795777381
+      },
+      "different_sysvar_data_before_simulation": [
+        "SysvarC1ock11111111111111111111111111111111",
+        "SysvarEpochRewards1111111111111111111111111",
+        "SysvarEpochSchedu1e111111111111111111111111",
+        "SysvarFees111111111111111111111111111111111",
+        "SysvarRecentB1ockHashes11111111111111111111",
+        "SysvarS1otHashes111111111111111111111111111",
+        "SysvarS1otHistory11111111111111111111111111",
+        "SysvarStakeHistory1111111111111111111111111"
+      ],
+      "fixture_sha256": "03dd5c313156353ab60d754afd36571ffc7e0bbba47fbaf23e9a6707577e6527",
+      "release_elf_sha256": "5adc3aed3ab6d8c3edc3f1f4659c8c1d27eb735e8fac65ae975d6759b2fc23d6"
+    }
+  ]
+}

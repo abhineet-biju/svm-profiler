@@ -1,0 +1,98 @@
+# SVM Profiler
+
+Measure compute units in a Solana transaction and follow a charge from a program invocation through its guest call stack to the syscall and Rust source location. The profiler runs release ELFs locally. Programs need no profiling macros or extra logging.
+
+## Run a profile
+
+Build the CLI from this checkout with Rust and Cargo. The commands below were tested on x86-64 Linux with Rust 1.97.1.
+
+```sh
+cargo build --release --locked
+./target/release/svm-profiler profile fixtures/create-ata.json
+./target/release/svm-profiler profile fixtures/create-ata.json --html create-ata.html
+```
+
+The example creates an associated token account and executes a memo. It runs offline once Cargo has downloaded the locked dependencies. It includes a native System Program invocation and several sBPF token invocations. The text report shows each invocation's inclusive and exclusive CU. The offline HTML report lets you inspect source costs, framework phases, individual syscalls, accounts, and logs. Use `--format json` for machine-readable results. Output files use new paths so an accidental `-o fixture.json` cannot overwrite an input.
+
+For a program built with Anchor, Pinocchio, or native Rust, pass a fixture containing the transaction and its starting accounts. A fixture can refer to a release ELF by relative path or carry the program as captured on-chain account bytes. The CLI accepts a program ID for each artifact override.
+
+```sh
+./target/release/svm-profiler profile swap.json \
+  --program "$PROGRAM_ID=target/deploy/amm.so" \
+  --symbols "$PROGRAM_ID=target/sbpf-solana-solana/release/amm.so" \
+  --source-root . --html swap.html
+```
+
+Keep the unstripped linker output from the same build as the deployable ELF. For source lines, build with release debuginfo enabled, for example `CARGO_PROFILE_RELEASE_DEBUG=2 CARGO_PROFILE_RELEASE_STRIP=none cargo build-sbf --debug`. Check the unstripped artifact for `.debug_line`. A name-only symbol table can recover function names. A separated debug file requires a matching build ID or GNU debuglink when its code bytes are absent. The optional source root supplies working-tree text for display. The meter always runs the specified executable.
+
+## Capture a test
+
+A Rust LiteSVM 0.16 test can freeze a transaction immediately before sending it. The capture includes the wire transaction, lookup tables, program accounts and their backing ProgramData, and relevant sysvars. It checks the restored simulation against the original test VM before returning a fixture.
+
+```rust
+use svm_profiler::fixture::Fixture;
+
+let fixture = Fixture::capture(&svm, &signed_transaction, "swap")?;
+std::fs::write("swap.json", serde_json::to_vec_pretty(&fixture)?)?;
+```
+
+Use a path dev-dependency on this checkout. `signed_transaction` is a `VersionedTransaction`. Capture expects the pinned runtime's standard feature, stake and fee configuration. It reports unsupported custom runtime settings. The fixture records the submitted message, signatures and account data. Signing keys stay in the test process.
+
+Node tests with `JSON.rawJSON` support using `litesvm@1.4.1` and `@solana/kit` can export a successful signed legacy transaction or a v0 transaction with static accounts. Import the adapter from this checkout, adjusting the path for your test.
+
+```js
+import { writeFileSync } from 'node:fs';
+import * as kit from '@solana/kit';
+import { captureLiteSvmCandidate } from './adapters/litesvm.mjs';
+
+const fixture = captureLiteSvmCandidate(svm, signedTransaction, 'swap', kit);
+writeFileSync('swap.json', JSON.stringify(fixture));
+```
+
+The adapter records the original CU, logs, return data and visible account changes. A subsequent `profile` reports differences and returns exit code 2 if any recorded observation differs. The Node SDK omits rent epochs and some bank settings. Their assumed values are documented in the fixture. Rust capture supports v0 address lookups.
+
+## Compare builds in CI
+
+```sh
+./target/release/svm-profiler compare fixtures/amm/pinocchio-swap.json \
+  --program "$PROGRAM_ID=baseline.so" \
+  --candidate "$PROGRAM_ID=candidate.so" \
+  --max-increase 100 --format json -o comparison.json
+```
+
+Supply additional fixture paths to run a suite. Each candidate must be exercised by at least one fixture. The report records the input and executable hashes, per-operation CU and event-count changes, observed p50 and p95 CU deltas, and the most expensive candidate scenario. It checks transaction status, return data, program output, inner instructions, fees and committed account changes. Program-log comparisons cover the log bytes retained by the runtime.
+
+A comparison exits with **0** when it satisfies the policy, **2** on an unexpected behavioral change or budget regression, and **1** for an execution, input, or accounting error. A failed *guest transaction* is a valid profiling result. Use `--allow-behavior-change` when a change in behavior is intentional. `--candidate-symbols` accepts the matching symbols for the new build. File-based synthetic deployments can have different rent balances when ELF sizes change. The report records any such rent difference separately.
+
+## Where the numbers come from
+
+The pinned engine is **Agave 4.2.2, solana-sbpf 0.21.1 and LiteSVM 0.16.0**. One run uses the unmodified runtime. The second observes its registered builtin and syscall entry points and captures the sBPF instruction trace. Both runs use the same input. A discrepancy in CU, result, receipt or watched account state stops the profile.
+
+- **Inclusive CU** is the invocation's meter delta. **Self CU** subtracts its direct child invocations. A CPI syscall's self cost includes caller-side runtime charges. The child program's execution appears in its own frame.
+- **Guest CU** covers instruction steps that can be assigned from the execution trace and meter checkpoints. A failed syscall or VM fault can leave observed PCs after the last settled checkpoint. The report keeps their visit counts and leaves uncertain costs in the frame's runtime remainder. The enclosing invocation and transaction totals still come from the meter.
+- **Source coverage** counts CU with a matched file and line in the debug information. A phase carries the symbol that supports its label. Optimized code can assign several constraints to one derive location. Stripped callees retain their invocation costs, guest PCs and syscall charges.
+- A successful PDA search records its observed cost and derives its attempt count using the pinned runtime's per-round charge. Native builtins have invocation costs without guest source frames.
+
+These are execution CU for the supplied inputs. Elapsed validator CPU time, landing probability and the requested priority fee are different measurements.
+
+## Historical transactions
+
+`import-archive` reads saved Helius `getHistoricalAccountInfo` request/response pairs and a base64 `getTransaction` response. The envelope has `slot`, `transactionIndex`, `signature`, a `block` pair for `getBlock` with `transactionDetails: "signatures"`, and an `accounts` array of pairs. Each pair contains the original JSON-RPC `request` and `response`. Request full base64 account data immediately after the previous transaction in the block, or at the parent slot's close for the first transaction. Include lookup tables, resolved accounts and upgradeable program backing accounts. An optional `clock` supplies the target bank Clock.
+
+```sh
+./target/release/svm-profiler import-archive capture.json receipt.json -o historical.json
+./target/release/svm-profiler profile historical.json
+./target/release/svm-profiler verify-receipt historical.json receipt.json
+```
+
+The importer records missing sysvars, the Clock source, and assumptions about the historical runtime. Receipt verification compares the original signed wire to the supplied fixture and checks the recorded fields, including CU and balances. An unavailable field is marked unrecorded. Matching a receipt establishes agreement on those observations. The pinned runtime and a historical bank can still differ. [Helius account-history format](https://www.helius.dev/docs/rpc/historical-accounts) · [Solana transaction metadata](https://solana.com/docs/rpc/http/gettransaction)
+
+## Reproduce the accuracy checks
+
+The [AMM fixtures and build instructions](fixtures/amm/README.md) cover matched Anchor and Pinocchio release binaries. A separate stock Agave 4.2.2 validator reproduced both swap totals and their account effects.
+
+```sh
+cargo fmt --check
+cargo clippy --locked --all-targets --all-features -- -D warnings
+cargo test --locked --all-targets
+```

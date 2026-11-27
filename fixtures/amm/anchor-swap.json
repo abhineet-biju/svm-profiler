@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "name": "anchor AMM swap",
+  "name": "Anchor AMM swap",
   "payer": "6x5SYnLroiN7WYq8NQYU9KHcH4YjpBbwpUfVu3EB7ieH",
   "programs": [
     {

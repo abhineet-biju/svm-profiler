@@ -64,6 +64,7 @@ fn main() -> Result<()> {
     if let Some(tables) = tx.message.address_table_lookups() {
         keys.extend(tables.iter().map(|table| table.account_key));
     }
+    let message_keys = keys.clone();
     let mut program_data = Vec::new();
     for address in &keys {
         if let Some(account) = svm.get_account(address)
@@ -81,26 +82,41 @@ fn main() -> Result<()> {
     let mut fingerprints = serde_json::Map::new();
     let mut observed_addresses = Vec::new();
     for address in keys {
+        let key = address.to_string();
         let Some(account) = svm.get_account(&address) else {
+            fingerprints.insert(key.clone(), Value::Null);
+            if message_keys.contains(&address) {
+                observed_addresses.push(key);
+            }
             continue;
         };
         if account.owner == native_loader::ID || account.owner == sysvar::ID {
             continue;
         }
-        let key = address.to_string();
-        let encoded = json!({"lamports":account.lamports,"data":[STANDARD.encode(&account.data),"base64"],"owner":account.owner.to_string(),"executable":account.executable,"rentEpoch":account.rent_epoch,"space":account.data.len()});
+        let encoded = json!({
+            "lamports": account.lamports,
+            "data": [STANDARD.encode(&account.data), "base64"],
+            "owner": account.owner.to_string(),
+            "executable": account.executable,
+            "rentEpoch": account.rent_epoch,
+            "space": account.data.len(),
+        });
         fs::write(
             dir.join(format!("{key}.json")),
             serde_json::to_vec(&json!({"pubkey":key,"account":encoded}))?,
         )?;
-        // The validator may normalize rentEpoch while collecting rent. Verify program and input
-        // bytes before simulation, then compare all explicitly supplied fixture accounts afterward.
-        fingerprints.insert(key.clone(),json!({"sha256":hex::encode(Sha256::digest(&account.data)),"owner":account.owner.to_string(),"executable":account.executable,"lamports":account.lamports,"rentEpoch":account.rent_epoch}));
-        if fixture
-            .accounts
-            .iter()
-            .any(|input| input.address == address)
-        {
+        // Check account metadata and bytes before and after the independent run.
+        fingerprints.insert(
+            key.clone(),
+            json!({
+                "sha256": hex::encode(Sha256::digest(&account.data)),
+                "owner": account.owner.to_string(),
+                "executable": account.executable,
+                "lamports": account.lamports,
+                "rentEpoch": account.rent_epoch,
+            }),
+        );
+        if !account.executable && message_keys.contains(&address) {
             observed_addresses.push(key);
         }
     }
@@ -121,11 +137,36 @@ fn main() -> Result<()> {
         .keys()
         .map(ToString::to_string)
         .collect();
+    let sysvars: serde_json::Map<_, _> = svm
+        .get_program_accounts(&sysvar::ID)
+        .into_iter()
+        .map(|(id, account)| {
+            (
+                id.to_string(),
+                json!(hex::encode(Sha256::digest(account.data))),
+            )
+        })
+        .collect();
     let mint =
         Address::new_from_array(Sha256::digest(b"svm-profiler isolated genesis mint").into());
-    let output = json!({"mint":mint.to_string(),"name":fixture.name,"wire":STANDARD.encode(wincode::serialize(&tx)?),"inactive":inactive, "active":active,
-        "inputs":fingerprints,"observed":observed_addresses,"outcome":{"error":reference.transaction_error, "cu":reference.metadata.compute_units_consumed,
-        "logs":reference.metadata.logs,"changes":updates}});
+    let output = json!({
+        "slot": reference.clock.slot,
+        "clock": reference.clock,
+        "sysvars": sysvars,
+        "mint": mint.to_string(),
+        "name": fixture.name,
+        "wire": STANDARD.encode(wincode::serialize(&tx)?),
+        "inactive": inactive,
+        "active": active,
+        "inputs": fingerprints,
+        "observed": observed_addresses,
+        "outcome": {
+            "error": reference.transaction_error,
+            "cu": reference.metadata.compute_units_consumed,
+            "logs": reference.metadata.logs,
+            "changes": updates,
+        }
+    });
     println!("{}", serde_json::to_string(&output)?);
     Ok(())
 }
