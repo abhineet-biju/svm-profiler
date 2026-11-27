@@ -102,11 +102,9 @@ pub struct Balance {
 /// Runs an offline fixture. Both executions load the same program and account bytes.
 pub fn run(fixture: &Fixture, base_dir: &Path) -> Result<Run> {
     let inputs = fixture.inputs(base_dir)?;
-    let mut stock = fixture.configure(LiteSVM::new_debuggable(false))?;
+    let stock = fixture.prepare_vm(LiteSVM::new_debuggable(false), &inputs)?;
     let tx = fixture.message(&stock)?;
-    let mut traced = fixture.configure(tracing_vm())?;
-    inputs.apply(&mut stock)?;
-    inputs.apply(&mut traced)?;
+    let traced = fixture.prepare_vm(tracing_vm(), &inputs)?;
     compare(stock, traced, &tx, &inputs.generated_storage())
 }
 

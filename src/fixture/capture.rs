@@ -181,8 +181,7 @@ impl Fixture {
             instructions: Vec::new(),
             transaction: Some(STANDARD.encode(wincode::serialize(tx)?)),
         };
-        let mut restored = fixture.configure(preset)?;
-        fixture.inputs(Path::new("."))?.apply(&mut restored)?;
+        let restored = fixture.load_vm(Path::new("."), preset)?;
         let actual = svm.simulate_transaction(tx.clone());
         let replay = restored.simulate_transaction(tx.clone());
         ensure!(

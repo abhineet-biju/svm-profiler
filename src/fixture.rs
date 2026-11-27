@@ -127,7 +127,18 @@ impl Fixture {
         Ok(fixture)
     }
 
-    pub(crate) fn configure(&self, mut svm: LiteSVM) -> Result<LiteSVM> {
+    /// Restores the fixture's programs, accounts, sysvars and transaction checks into a VM.
+    pub fn load_vm(&self, directory: &Path, svm: LiteSVM) -> Result<LiteSVM> {
+        self.prepare_vm(svm, &self.inputs(directory)?)
+    }
+
+    pub(crate) fn prepare_vm(&self, svm: LiteSVM, inputs: &Inputs) -> Result<LiteSVM> {
+        let mut svm = self.configure(svm)?;
+        inputs.apply(&mut svm)?;
+        Ok(svm)
+    }
+
+    fn configure(&self, mut svm: LiteSVM) -> Result<LiteSVM> {
         if let Some(checks) = &self.checks {
             svm.set_latest_blockhash(
                 checks
