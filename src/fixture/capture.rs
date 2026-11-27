@@ -164,6 +164,7 @@ impl Fixture {
         }
         let fixture = Self {
             version: 1,
+            feature_activations: Default::default(),
             name: name.into(),
             clock: None,
             checks: Some(ReplayChecks {
@@ -268,7 +269,8 @@ impl Fixture {
 }
 
 impl FixtureAccount {
-    fn from_account(address: Address, account: Account) -> Self {
+    /// Preserve the complete account value as a portable fixture input.
+    pub fn from_account(address: Address, account: Account) -> Self {
         Self {
             address,
             owner: account.owner,

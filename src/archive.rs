@@ -115,6 +115,8 @@ struct Metadata {
     compute_units_consumed: Option<u64>,
     pre_balances: Vec<u64>,
     post_balances: Vec<u64>,
+    pre_token_balances: Option<Vec<ReceiptToken>>,
+    post_token_balances: Option<Vec<ReceiptToken>>,
     log_messages: Option<Vec<String>>,
     loaded_addresses: Option<LoadedAddresses>,
     inner_instructions: Option<Vec<InnerGroup>>,
@@ -179,6 +181,49 @@ struct LoadedAddresses {
 struct ReturnData {
     program_id: String,
     data: (String, String),
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ReceiptToken {
+    account_index: usize,
+    mint: String,
+    owner: Option<String>,
+    program_id: Option<String>,
+    ui_token_amount: TokenAmount,
+}
+
+#[derive(Deserialize)]
+struct TokenAmount {
+    amount: String,
+}
+
+fn check_token_entries<'a>(
+    entries: Option<&[ReceiptToken]>,
+    holding: impl Fn(usize) -> Option<&'a crate::runner::TokenBalance>,
+) -> &'static str {
+    let Some(entries) = entries else {
+        return "unrecorded";
+    };
+    if entries.is_empty() {
+        return "no entries";
+    }
+    let mut indices = BTreeSet::new();
+    for row in entries {
+        let matches = holding(row.account_index).is_some_and(|token| {
+            token.mint == row.mint
+                && token.amount.to_string() == row.ui_token_amount.amount
+                && row.owner.as_ref().is_none_or(|owner| *owner == token.owner)
+                && row
+                    .program_id
+                    .as_ref()
+                    .is_none_or(|program| *program == token.program)
+        });
+        if !indices.insert(row.account_index) || !matches {
+            return "different";
+        }
+    }
+    "match"
 }
 
 impl Receipt {
@@ -534,6 +579,7 @@ pub fn import_helius(capture_bytes: &[u8], receipt_bytes: &[u8]) -> Result<Fixtu
         ],
     };
     let fixture = Fixture {
+        feature_activations: Default::default(),
         checks: None,
         node_capture: None,
         symbol_files: Default::default(),
@@ -674,6 +720,18 @@ pub fn compare_receipt(
         })
         .transpose()?;
     record("returnData", return_data);
+    fields.insert(
+        "preTokenBalanceEntries",
+        check_token_entries(meta.pre_token_balances.as_deref(), |i| {
+            run.balances.get(i)?.pre_token.as_ref()
+        }),
+    );
+    fields.insert(
+        "postTokenBalanceEntries",
+        check_token_entries(meta.post_token_balances.as_deref(), |i| {
+            run.balances.get(i)?.post_token.as_ref()
+        }),
+    );
     let matches = fields.values().all(|status| *status != "different")
         && meta.compute_units_consumed.is_some();
     Ok(ReceiptComparison {

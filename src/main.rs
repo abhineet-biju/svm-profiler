@@ -50,6 +50,15 @@ enum Command {
     },
     /// Compare a signed wire fixture against the fields recorded by getTransaction.
     VerifyReceipt { fixture: PathBuf, receipt: PathBuf },
+    /// Export committed message accounts from an execution that matches a landed receipt.
+    ExportPostAccounts {
+        fixture: PathBuf,
+        receipt: PathBuf,
+        #[arg(required = true)]
+        addresses: Vec<Address>,
+        #[arg(short, long)]
+        output: Option<PathBuf>,
+    },
     /// Compare two program builds on one or more identical transaction fixtures.
     Compare {
         #[arg(required = true)]
@@ -242,6 +251,37 @@ fn execute(command: Command) -> Result<ExitCode> {
             } else {
                 ExitCode::from(2)
             })
+        }
+        Command::ExportPostAccounts {
+            fixture,
+            receipt,
+            addresses,
+            output,
+        } => {
+            let f = Fixture::load(&fixture)?;
+            let (run, bank) = runner::run_with_poststate(&f, directory(&fixture))?;
+            let check = archive::compare_receipt(&read(&receipt)?, &f, &run)?;
+            ensure!(
+                check.matches,
+                "post-account export requires a matching receipt: {:?}",
+                check.fields
+            );
+            let mut accounts = Vec::new();
+            let mut seen = BTreeSet::new();
+            for address in addresses {
+                ensure!(seen.insert(address), "duplicate post-account {address}");
+                let key = address.to_string();
+                ensure!(
+                    run.balances.iter().any(|b| b.address == key),
+                    "{address} is outside the resolved transaction"
+                );
+                let account = bank.get_account(&address).unwrap_or_default();
+                accounts.push(svm_profiler::fixture::FixtureAccount::from_account(
+                    address, account,
+                ));
+            }
+            write_output(output.as_deref(), &json_bytes(&accounts)?)?;
+            Ok(ExitCode::SUCCESS)
         }
         Command::Compare {
             fixtures,

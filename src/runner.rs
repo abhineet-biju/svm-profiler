@@ -97,10 +97,41 @@ pub struct Balance {
     pub address: String,
     pub pre: u64,
     pub post: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pre_token: Option<TokenBalance>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub post_token: Option<TokenBalance>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TokenBalance {
+    pub program: String,
+    pub mint: String,
+    pub owner: String,
+    pub amount: u64,
+}
+
+impl TokenBalance {
+    fn read(svm: &LiteSVM, address: &Address) -> Option<Self> {
+        let account = svm.accounts_db().get_account_ref(address)?;
+        let program = account.owner();
+        let holding = spl_generic_token::generic_token::Account::unpack(account.data(), program)?;
+        Some(Self {
+            program: program.to_string(),
+            mint: holding.mint.to_string(),
+            owner: holding.owner.to_string(),
+            amount: holding.amount,
+        })
+    }
 }
 
 /// Runs an offline fixture. Both executions load the same program and account bytes.
 pub fn run(fixture: &Fixture, base_dir: &Path) -> Result<Run> {
+    run_with_poststate(fixture, base_dir).map(|(run, _)| run)
+}
+
+/// Retain the uninstrumented VM's committed account state after comparing both executions.
+pub fn run_with_poststate(fixture: &Fixture, base_dir: &Path) -> Result<(Run, LiteSVM)> {
     let inputs = fixture.inputs(base_dir)?;
     let stock = fixture.prepare_vm(LiteSVM::new_debuggable(false), &inputs)?;
     let tx = fixture.message(&stock)?;
@@ -220,7 +251,7 @@ fn compare(
     mut traced: LiteSVM,
     tx: &VersionedTransaction,
     generated: &BTreeSet<Address>,
-) -> Result<Run> {
+) -> Result<(Run, LiteSVM)> {
     tx.sanitize().context("sanitize transaction")?;
     let environment = Environment::read(&stock)?;
     ensure!(
@@ -278,6 +309,10 @@ fn compare(
         })
         .collect();
     let input_sha256 = environment.input_digest(tx, &initial, &stock, generated)?;
+    let pre_tokens: Vec<_> = resolved
+        .iter()
+        .map(|key| TokenBalance::read(&stock, key))
+        .collect();
     let reference = stock.send_transaction(tx.clone());
     let split = |result: litesvm::types::TransactionResult| match result {
         Ok(meta) => (meta, None),
@@ -305,13 +340,16 @@ fn compare(
     }
     let balances = resolved
         .iter()
-        .map(|address| Balance {
+        .zip(pre_tokens)
+        .map(|(address, pre_token)| Balance {
             address: address.to_string(),
             pre: initial
                 .get(address)
                 .and_then(Option::as_ref)
                 .map_or(0, |account| account.lamports),
             post: stock.get_balance(address).unwrap_or(0),
+            pre_token,
+            post_token: TokenBalance::read(&stock, address),
         })
         .collect();
     let mut changes = Vec::new();
@@ -340,7 +378,7 @@ fn compare(
         .map(|frame| &frame.program_id)
         .collect();
     observed.elfs.retain(|key, _| executed.contains(key));
-    Ok(Run {
+    let run = Run {
         metadata: meta,
         error: error.as_ref().map(ToString::to_string),
         transaction_error: error,
@@ -353,7 +391,8 @@ fn compare(
         clock: environment.clock,
         feature_set_sha256: environment.features,
         synthetic_program_rent,
-    })
+    };
+    Ok((run, stock))
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize)]

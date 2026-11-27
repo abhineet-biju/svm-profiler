@@ -32,6 +32,7 @@ solana-sdk-ids = "3.1"
 solana-signature = "~3.4.1"
 solana-transaction = "~4.1.6"
 solana-transaction-error = "~3.3.2"
+spl-generic-token = "=2.0.1"
 tempfile = "3"
 wincode = "0.5.5"
 

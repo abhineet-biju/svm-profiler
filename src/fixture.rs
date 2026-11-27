@@ -28,6 +28,9 @@ use solana_transaction::versioned::VersionedTransaction;
 #[serde(deny_unknown_fields)]
 pub struct Fixture {
     pub version: u32,
+    /// Activation slots for additional feature gates supported by the pinned runtime.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub feature_activations: BTreeMap<String, u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub node_capture: Option<NodeCapture>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -134,7 +137,39 @@ impl Fixture {
 
     pub(crate) fn prepare_vm(&self, svm: LiteSVM, inputs: &Inputs) -> Result<LiteSVM> {
         let mut svm = self.configure(svm)?;
+        if !self.feature_activations.is_empty() {
+            let mut features = svm.get_feature_set_ref().clone();
+            for (address, &slot) in &self.feature_activations {
+                let id = address
+                    .parse()
+                    .with_context(|| format!("invalid feature ID {address}"))?;
+                if let Some(active) = features.activated_slot(&id) {
+                    ensure!(
+                        active == slot,
+                        "activation slot differs for active feature {id}"
+                    );
+                } else {
+                    ensure!(
+                        features.inactive().contains(&id),
+                        "unknown feature gate {id}"
+                    );
+                    features.activate(&id, slot);
+                }
+            }
+            svm = svm
+                .with_feature_set(features)
+                .with_feature_accounts()
+                .with_precompiles();
+            svm.rebuild_caches()
+                .context("rebuild programs for the captured feature activations")?;
+        }
         inputs.apply(&mut svm)?;
+        if let Some(latest) = self.feature_activations.values().max() {
+            ensure!(
+                *latest <= svm.get_sysvar::<Clock>().slot,
+                "feature activated after the replay slot"
+            );
+        }
         Ok(svm)
     }
 
@@ -166,7 +201,10 @@ impl Fixture {
         if let Some(capture) = &self.node_capture {
             capture.validate()?;
             ensure!(
-                self.archive.is_none() && self.transaction.is_some() && self.checks.is_none(),
+                self.archive.is_none()
+                    && self.transaction.is_some()
+                    && self.checks.is_none()
+                    && self.feature_activations.is_empty(),
                 "Node candidates require a signed wire transaction in the default replay configuration"
             );
         }
