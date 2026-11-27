@@ -30,6 +30,8 @@ pub struct InvocationCharge {
     pub parent_index: Option<usize>,
     pub program_id: String,
     pub inclusive_cu: u64,
+    /// Whether the builtin dispatcher returned success for this invocation.
+    pub succeeded: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -39,11 +41,18 @@ pub struct SyscallCharge {
     pub pc: Option<u64>,
     pub trace_index: Option<usize>,
     pub name: String,
+    /// Metered guest instructions settled at entry, before the syscall charge.
+    /// This includes the guest call instruction and excludes the host syscall.
+    pub guest_batch_cu: u64,
     /// Meter movement after the guest instructions leading to this syscall settle.
     pub inclusive_cu: u64,
     pub child_frames: Vec<usize>,
     /// Includes only work performed on this side of the CPI boundary.
     pub exclusive_cu: Option<u64>,
+    /// Bump attempts of a successful PDA search, derived from its measured debit
+    /// and this runtime's per-attempt charge.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub pda_attempts: Option<u64>,
 }
 
 #[derive(Default)]
@@ -188,6 +197,7 @@ fn observe_builtin(mut address: VmAddress, a: u64, b: u64, c: u64, d: u64, e: u6
             });
             let before = context.get_remaining();
             forward(vm, original, [a, b, c, d, e]);
+            let succeeded = vm.program_result.is_ok();
             let inclusive_cu = before - vm.context().get_remaining();
             CAPTURE.with_borrow_mut(|capture| {
                 if let Some(capture) = capture {
@@ -196,6 +206,7 @@ fn observe_builtin(mut address: VmAddress, a: u64, b: u64, c: u64, d: u64, e: u6
                         parent_index,
                         program_id: program.to_string(),
                         inclusive_cu,
+                        succeeded,
                     });
                 }
             });
@@ -223,15 +234,20 @@ fn observe_syscall(
             // entering the syscall. It belongs to the guest PCs, including the call.
             let pending_guest = vm.previous_instruction_meter - vm.due_insn_count;
             let ctx = vm.context();
-            let before = ctx.get_remaining().saturating_sub(pending_guest);
+            let remaining = ctx.get_remaining();
+            let guest_batch_cu = pending_guest.min(remaining);
+            let before = remaining - guest_batch_cu;
             let frame_index = ctx
                 .transaction_context
                 .get_current_instruction_index()
                 .expect("syscalls execute inside an invocation");
             let first_child = ctx.transaction_context.get_instruction_trace_length();
             forward(vm, original, args);
+            let found_pda = name == "sol_try_find_program_address"
+                && matches!(vm.program_result, solana_sbpf::error::ProgramResult::Ok(0));
             let ctx = vm.context();
             let inclusive_cu = before - ctx.get_remaining();
+            let attempt_cost = ctx.get_execution_cost().create_program_address_units;
             let child_frames: Vec<_> = (first_child
                 ..ctx.transaction_context.get_instruction_trace_length())
                 .filter(|&index| {
@@ -252,13 +268,22 @@ fn observe_syscall(
                                 .find(|c| c.frame_index == *id)?;
                             remaining.checked_sub(child.inclusive_cu)
                         });
+                    let pda_attempts = exclusive_cu.and_then(|cu| {
+                        (found_pda
+                            && attempt_cost != 0
+                            && cu > 0
+                            && cu.is_multiple_of(attempt_cost))
+                        .then(|| cu / attempt_cost)
+                    });
                     capture.trace.syscalls.push(SyscallCharge {
                         frame_index,
                         pc,
                         trace_index,
                         name: name.into(),
+                        guest_batch_cu,
                         inclusive_cu,
                         exclusive_cu,
+                        pda_attempts,
                         child_frames,
                     });
                 }
@@ -340,3 +365,138 @@ syscall_observers!(
     sol_sha512,
     sol_try_find_program_address,
 );
+
+#[cfg(test)]
+mod tests {
+    use crate::{fixture::Fixture, runner};
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    use serde_json::{Value, json};
+    use std::path::Path;
+
+    const MEMO: &str = "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr";
+
+    fn fixture(instructions: Value) -> Fixture {
+        let payer = "6x5SYnLroiN7WYq8NQYU9KHcH4YjpBbwpUfVu3EB7ieH";
+        serde_json::from_value(json!({
+            "version": 1,
+            "name": "meter boundaries",
+            "payer": payer,
+            "accounts": [{"address": payer, "owner":"11111111111111111111111111111111", "lamports": 100000000}],
+            "instructions": instructions
+        })).unwrap()
+    }
+
+    #[test]
+    fn syscall_costs_follow_the_bytes_logged_at_the_call_site() {
+        // SPL Memo emits the input as a formatted log. Agave charges sol_log_
+        // max(100, formatted byte length), regardless of the surrounding Rust work.
+        let fixture = fixture(json!([
+            {"program_id": MEMO, "data": STANDARD.encode("hi")},
+            {"program_id": MEMO, "data": STANDARD.encode("x".repeat(160))},
+        ]));
+        let run = runner::run(&fixture, Path::new(".")).unwrap();
+        assert_eq!(run.error, None);
+        let calls: Vec<_> = run
+            .meter
+            .syscalls
+            .iter()
+            .filter(|call| call.name == "sol_log_")
+            .collect();
+        let messages: Vec<_> = run
+            .metadata
+            .logs
+            .iter()
+            .filter_map(|line| line.strip_prefix("Program log: "))
+            .collect();
+        assert_eq!(calls.len(), messages.len());
+        assert!(messages.iter().any(|message| message.len() > 100));
+        for (call, message) in calls.iter().zip(messages) {
+            let expected = 100u64.max(message.len() as u64);
+            assert_eq!(call.inclusive_cu, expected);
+            assert_eq!(call.exclusive_cu, Some(expected));
+            assert_eq!(
+                call.pc,
+                Some(run.frames[call.frame_index].pcs[call.trace_index.unwrap()])
+            );
+        }
+        let top_level_total: u64 = run
+            .meter
+            .invocations
+            .iter()
+            .map(|frame| frame.inclusive_cu)
+            .sum();
+        assert_eq!(top_level_total, run.metadata.compute_units_consumed);
+    }
+
+    #[test]
+    fn exhausted_frame_preserves_observed_meter_and_call_boundaries() {
+        let fixture = fixture(json!([
+            {"program_id": "ComputeBudget111111111111111111111111111111",
+             "data": STANDARD.encode([2, 164, 0, 0, 0])},
+            {"program_id": MEMO, "data": STANDARD.encode("memo")},
+        ]));
+        let run = runner::run(&fixture, Path::new(".")).unwrap();
+        assert!(run.error.is_some());
+        assert_eq!(run.metadata.compute_units_consumed, 164);
+        let memo = &run.meter.invocations[1];
+        assert_eq!(memo.inclusive_cu, 14);
+        assert!(!memo.succeeded);
+        assert!(!run.frames[1].pcs.is_empty());
+        assert!(
+            run.meter.syscalls.is_empty(),
+            "meter expires before the first syscall"
+        );
+        // The JIT emits register snapshots between budget checkpoints. On this
+        // path it records guest PCs past the last CU; the interpreter stops sooner.
+        #[cfg(all(target_arch = "x86_64", not(target_os = "windows")))]
+        assert!(run.frames[1].pcs.len() as u64 > memo.inclusive_cu);
+    }
+
+    #[test]
+    fn pda_bump_search_charges_each_attempt_at_the_same_guest_call() -> anyhow::Result<()> {
+        use solana_address::Address;
+
+        let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/fixtures");
+        let mut fixture = Fixture::load(&base.join("create-ata.json"))?;
+        fixture.instructions.truncate(1);
+        let mut pc = None;
+        for wanted_bump in [255, 252] {
+            let ix = &mut fixture.instructions[0];
+            let mint = ix.accounts[3].address;
+            let token = ix.accounts[5].address;
+            // Change only the ATA owner's public key and its corresponding address.
+            // The SDK derives the bump independently of the guest and observer.
+            let (owner, ata) = (0..=255)
+                .find_map(|seed| {
+                    let owner = Address::new_from_array([seed; 32]);
+                    let (ata, bump) = Address::find_program_address(
+                        &[owner.as_ref(), token.as_ref(), mint.as_ref()],
+                        &ix.program_id,
+                    );
+                    (bump == wanted_bump).then_some((owner, ata))
+                })
+                .expect("the fixed owner corpus covers both bump lengths");
+            ix.accounts[1].address = ata;
+            ix.accounts[2].address = owner;
+            let run = runner::run(&fixture, &base)?;
+            assert_eq!(run.error, None);
+            let mut searches = run
+                .meter
+                .syscalls
+                .iter()
+                .filter(|c| c.frame_index == 0 && c.name == "sol_try_find_program_address");
+            let call = searches
+                .next()
+                .expect("ATA derives its address in the caller");
+            assert!(searches.next().is_none());
+            let measured_pc = call.pc.expect("the syscall was traced");
+            assert_eq!(*pc.get_or_insert(measured_pc), measured_pc);
+            assert_eq!(call.pda_attempts, Some(256 - u64::from(wanted_bump)));
+            assert_eq!(
+                call.exclusive_cu,
+                Some(1_500 * (256 - u64::from(wanted_bump)))
+            );
+        }
+        Ok(())
+    }
+}

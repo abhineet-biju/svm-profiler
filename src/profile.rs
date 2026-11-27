@@ -1,0 +1,352 @@
+//! Assign each compute unit to a single invocation and source location.
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs,
+    path::Path,
+};
+
+use anyhow::{Context, Result, ensure};
+use base64::{Engine, engine::general_purpose::STANDARD};
+use serde::Serialize;
+use sha2::{Digest, Sha256};
+
+use crate::{
+    fixture::Fixture,
+    meter::{InvocationCharge, SyscallCharge},
+    runner::{self, AccountChange, Frame, Run},
+    symbols::{SourceFrame, Symbolizer},
+};
+
+pub const RUNTIME: &str = "Agave 4.2.2 / solana-sbpf 0.21.1 / LiteSVM 0.16.0";
+
+#[derive(Debug, Serialize)]
+pub struct Profile {
+    pub version: u32,
+    pub name: String,
+    pub runtime: &'static str,
+    pub slot: u64,
+    pub feature_set_sha256: String,
+    pub input_sha256: String,
+    pub program_sha256: BTreeMap<String, String>,
+    pub transaction_cu: u64,
+    pub unattributed_cu: u64,
+    pub source_line_cu: u64,
+    pub outcome: Outcome,
+    pub frames: Vec<Invocation>,
+    pub logs: Vec<String>,
+}
+
+#[derive(Debug, PartialEq, Eq, Serialize)]
+pub struct Outcome {
+    pub error: Option<String>,
+    pub fee: u64,
+    pub return_program: String,
+    pub return_data_base64: String,
+    pub accounts: Vec<AccountChange>,
+    pub inner_instructions: serde_json::Value,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Invocation {
+    pub index: usize,
+    pub parent: Option<usize>,
+    pub depth: usize,
+    pub program: String,
+    pub instruction_hex: String,
+    pub inclusive_cu: Option<u64>,
+    pub exclusive_cu: Option<u64>,
+    pub guest_cu: u64,
+    pub syscall_cu: u64,
+    /// Includes native execution, loader charges and budget depleted on VM faults.
+    pub runtime_cu: Option<u64>,
+    pub sites: Vec<Site>,
+    pub syscalls: Vec<Call>,
+    pub stacks: Vec<Caller>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Caller {
+    pub parent: u32,
+    pub call_pc: u64,
+    pub target_pc: u64,
+    pub source: Vec<SourceFrame>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Call {
+    #[serde(flatten)]
+    pub charge: SyscallCharge,
+    pub stack: Option<u32>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Site {
+    pub stack: u32,
+    pub source: Vec<SourceFrame>,
+    /// Keys are instruction indices in the guest text section.
+    pub pc_hits: BTreeMap<u64, u64>,
+    pub guest_cu: u64,
+    pub syscall_cu: u64,
+}
+
+pub fn profile(fixture: &Fixture, directory: &Path) -> Result<Profile> {
+    let run = runner::run(fixture, directory)?;
+    let mut symbols = BTreeMap::new();
+    for program in &fixture.programs {
+        if let Some(path) = &program.symbols
+            && run.elfs.contains_key(&program.id.to_string())
+        {
+            let path = directory.join(path);
+            symbols.insert(
+                program.id.to_string(),
+                fs::read(&path).with_context(|| format!("read symbols {}", path.display()))?,
+            );
+        }
+    }
+    from_run(&fixture.name, run, &symbols)
+}
+
+/// Build a report from an observed run. Symbol bundles are keyed by program ID.
+pub fn from_run(name: &str, run: Run, sidecars: &BTreeMap<String, Vec<u8>>) -> Result<Profile> {
+    let mut program_sha256 = BTreeMap::new();
+    let mut symbolizers = BTreeMap::new();
+    for (id, elf) in &run.elfs {
+        program_sha256.insert(id.clone(), hex::encode(Sha256::digest(elf)));
+        symbolizers.insert(
+            id.clone(),
+            Symbolizer::from_elf(elf, sidecars.get(id).map(Vec::as_slice))
+                .with_context(|| format!("resolve symbols for {id}"))?,
+        );
+    }
+    for id in sidecars.keys() {
+        ensure!(
+            run.elfs.contains_key(id),
+            "no executable recorded for symbols of {id}"
+        );
+    }
+
+    let mut boundaries = BTreeMap::new();
+    for entry in &run.meter.invocations {
+        ensure!(
+            boundaries.insert(entry.frame_index, entry).is_none(),
+            "duplicate invocation meter for frame {}",
+            entry.frame_index
+        );
+    }
+    let mut syscalls = BTreeMap::<usize, Vec<_>>::new();
+    for call in run.meter.syscalls {
+        syscalls.entry(call.frame_index).or_default().push(call);
+    }
+    let mut children = BTreeMap::<usize, Vec<usize>>::new();
+    for frame in &run.frames {
+        if let Some(parent) = frame.parent {
+            children.entry(parent).or_default().push(frame.index);
+        }
+    }
+
+    let mut accounted = 0_u64;
+    let mut frames = Vec::new();
+    let mut visited = BTreeSet::new();
+    for frame in run.frames {
+        ensure!(
+            visited.insert(frame.index),
+            "duplicate trace frame {}",
+            frame.index
+        );
+        let meter = boundaries.get(&frame.index);
+        if let Some(meter) = meter {
+            ensure!(
+                meter.program_id == frame.program_id && meter.parent_index == frame.parent,
+                "invocation tree differs at frame {}",
+                frame.index
+            );
+        }
+        let inclusive = meter.map(|m| m.inclusive_cu);
+        let child_cost: Option<u64> = children
+            .get(&frame.index)
+            .into_iter()
+            .flatten()
+            .map(|i| boundaries.get(i).map(|m| m.inclusive_cu))
+            .sum();
+        let own = inclusive
+            .zip(child_cost)
+            .map(|(total, children)| {
+                total
+                    .checked_sub(children)
+                    .context("child invocations exceed parent's meter")
+            })
+            .transpose()?;
+
+        let calls = syscalls.remove(&frame.index).unwrap_or_default();
+        let resolver = symbolizers.get(&frame.program_id);
+        let result = attribute(frame, calls, meter.copied(), own, resolver)?;
+        accounted += result.guest_cu + result.syscall_cu + result.runtime_cu.unwrap_or(0);
+        frames.push(result);
+    }
+    ensure!(
+        syscalls.is_empty() && boundaries.keys().all(|key| visited.contains(key)),
+        "meter contains charges for missing frames"
+    );
+    let meta = run.metadata;
+    let total = meta.compute_units_consumed;
+    let unattributed_cu = total
+        .checked_sub(accounted)
+        .with_context(|| format!("assigned {accounted} CU but transaction consumed {total}"))?;
+    Ok(Profile {
+        version: 1,
+        name: name.into(),
+        runtime: RUNTIME,
+        slot: run.clock.slot,
+        feature_set_sha256: run.feature_set_sha256,
+        input_sha256: run.input_sha256,
+        program_sha256,
+        transaction_cu: total,
+        unattributed_cu,
+        source_line_cu: frames
+            .iter()
+            .flat_map(|f| &f.sites)
+            .filter(|s| {
+                s.source
+                    .iter()
+                    .any(|f| f.line.is_some() && f.file.is_some())
+            })
+            .map(|s| s.guest_cu + s.syscall_cu)
+            .sum(),
+        outcome: Outcome {
+            error: run.error,
+            fee: meta.fee,
+            return_program: meta.return_data.program_id.to_string(),
+            return_data_base64: STANDARD.encode(&meta.return_data.data),
+            accounts: run.account_changes,
+            inner_instructions: serde_json::to_value(&meta.inner_instructions)?,
+        },
+        frames,
+        logs: meta.logs,
+    })
+}
+
+fn settled_steps(frame: &Frame, calls: &[SyscallCharge], succeeded: bool) -> Result<Vec<bool>> {
+    let mut settled = vec![false; frame.pcs.len()];
+    let mut start = 0;
+    for call in calls {
+        let Some(index) = call.trace_index else {
+            continue;
+        };
+        ensure!(
+            index >= start && frame.pcs.get(index).copied() == call.pc,
+            "syscall trace disagrees with frame {} at index {index}",
+            frame.index
+        );
+        let batch = &mut settled[start..=index];
+        if batch.len() as u64 == call.guest_batch_cu {
+            batch.fill(true);
+        }
+        start = index + 1;
+    }
+    // A fault can burn the remaining budget after the last JIT meter checkpoint.
+    if succeeded {
+        settled[start..].fill(true);
+    }
+    Ok(settled)
+}
+
+fn attribute(
+    frame: Frame,
+    charges: Vec<SyscallCharge>,
+    meter: Option<&InvocationCharge>,
+    own: Option<u64>,
+    symbols: Option<&Symbolizer>,
+) -> Result<Invocation> {
+    let resolve = |pc| {
+        symbols
+            .map(|s| s.resolve(pc))
+            .transpose()
+            .map(Option::unwrap_or_default)
+    };
+    let stacks = frame
+        .stacks
+        .iter()
+        .map(|entry| {
+            Ok(Caller {
+                parent: entry.parent,
+                call_pc: entry.call_pc,
+                target_pc: entry.target_pc,
+                source: resolve(entry.call_pc)?,
+            })
+        })
+        .collect::<Result<_>>()?;
+    let settled = settled_steps(&frame, &charges, meter.is_some_and(|m| m.succeeded))?;
+    let mut pcs = BTreeMap::<(u32, u64), PcCost>::new();
+    ensure!(
+        frame.pcs.len() == frame.stack_ids.len(),
+        "guest trace and stack length differ"
+    );
+    for ((pc, stack), charged) in frame.pcs.iter().zip(&frame.stack_ids).zip(settled) {
+        let hit = pcs.entry((*stack, *pc)).or_default();
+        hit.visits += 1;
+        hit.guest += u64::from(charged);
+    }
+    let mut syscalls = Vec::new();
+    let mut syscall_cu = 0;
+    for charge in charges {
+        let stack = charge
+            .trace_index
+            .and_then(|i| frame.stack_ids.get(i).copied());
+        if let Some(cost) = charge.exclusive_cu {
+            syscall_cu += cost;
+            if let Some(key) = stack.zip(charge.pc) {
+                pcs.get_mut(&key)
+                    .context("syscall has no matching guest call site")?
+                    .syscall += cost;
+            }
+        }
+        syscalls.push(Call { charge, stack });
+    }
+    let guest_cu = pcs.values().map(|p| p.guest).sum::<u64>();
+    let runtime_cu = own.map(|cu| cu.checked_sub(guest_cu + syscall_cu)
+        .with_context(|| format!("guest ({guest_cu}) and syscall ({syscall_cu}) charges exceed {cu} CU in frame {}", frame.index)))
+        .transpose()?;
+    let mut sites = BTreeMap::<(u32, Vec<SourceFrame>), Vec<(u64, PcCost)>>::new();
+    let mut resolved = BTreeMap::new();
+    for ((stack, pc), cost) in pcs {
+        if let std::collections::btree_map::Entry::Vacant(slot) = resolved.entry(pc) {
+            slot.insert(resolve(pc)?);
+        }
+        sites
+            .entry((stack, resolved[&pc].clone()))
+            .or_default()
+            .push((pc, cost));
+    }
+    let sites = sites
+        .into_iter()
+        .map(|((stack, source), group)| Site {
+            stack,
+            source,
+            guest_cu: group.iter().map(|(_, c)| c.guest).sum(),
+            syscall_cu: group.iter().map(|(_, c)| c.syscall).sum(),
+            pc_hits: group.into_iter().map(|(pc, c)| (pc, c.visits)).collect(),
+        })
+        .collect();
+    Ok(Invocation {
+        index: frame.index,
+        parent: frame.parent,
+        depth: frame.depth,
+        program: frame.program_id,
+        instruction_hex: hex::encode(frame.instruction_data),
+        inclusive_cu: meter.map(|m| m.inclusive_cu),
+        exclusive_cu: own,
+        guest_cu,
+        syscall_cu,
+        runtime_cu,
+        sites,
+        syscalls,
+        stacks,
+    })
+}
+
+#[derive(Default)]
+struct PcCost {
+    visits: u64,
+    guest: u64,
+    syscall: u64,
+}

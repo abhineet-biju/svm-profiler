@@ -128,7 +128,8 @@ fn parse_sbpf(bytes: &[u8]) -> Result<object::File<'_>> {
 fn code_range(file: &object::File<'_>) -> Result<Range<u64>> {
     // sBPF v3 deploy binaries can omit the section table. The stricter loader
     // locates the bytecode in the executable PT_LOAD program header.
-    let (start, size) = match file.section_by_name(".text") {
+    let strict = matches!(file.flags(), object::FileFlags::Elf { e_flags: 3..=4, .. });
+    let (start, size) = match file.section_by_name(".text").filter(|_| !strict) {
         Some(section) => (section.address(), section.size()),
         None => {
             let mut code = file.segments().filter(|segment| matches!(segment.flags(), SegmentFlags::Elf { p_flags } if p_flags & object::elf::PF_X != 0));
@@ -155,9 +156,9 @@ fn verify_companion(
             && code_range(program)? == code_range(companion)?,
         "entry point, VM version, or code layout differs"
     );
-    let segments = |file: &object::File<'_>| file.segments().count();
+    let segment_count = program.segments().count();
     ensure!(
-        segments(program) != 0 && segments(program) == segments(companion),
+        segment_count > 0 && segment_count == companion.segments().count(),
         "loadable segment count differs"
     );
     // objcopy --only-keep-debug omits the loaded bytes. Such a file needs an
@@ -268,11 +269,70 @@ fn phase(name: &str) -> Option<&'static str> {
         Some("Borsh deserialization")
     } else if name.contains(" as borsh::ser::BorshSerialize>") && name.contains("::serialize") {
         Some("Borsh serialization")
+    } else if name == "pinocchio::entrypoint::deserialize"
+        || name.starts_with("pinocchio::entrypoint::deserialize::<")
+    {
+        Some("Pinocchio account parsing")
     } else if name.starts_with("pinocchio::cpi::invoke")
         || name.starts_with("pinocchio::program::invoke")
     {
         Some("Pinocchio CPI wrapper")
     } else {
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Minimal sBPF v3 ELF with a single executable PT_LOAD and no section table.
+    fn stripped_elf() -> Vec<u8> {
+        let mut bytes = vec![0; 128];
+        bytes[..7].copy_from_slice(b"\x7fELF\x02\x01\x01");
+        bytes[16..18].copy_from_slice(&object::elf::ET_DYN.to_le_bytes());
+        bytes[18..20].copy_from_slice(&object::elf::EM_BPF.to_le_bytes());
+        bytes[20] = 1;
+        bytes[24..32].copy_from_slice(&0x1_0000_0000u64.to_le_bytes()); // entry
+        bytes[32] = 64; // program headers
+        bytes[48] = 3; // e_flags (sBPF v3)
+        bytes[52] = 64; // ELF header length
+        bytes[54] = 56; // program header length
+        bytes[56] = 1; // one program header
+        bytes[64] = 1; // PT_LOAD
+        bytes[68] = 1; // PF_X
+        bytes[72] = 120; // file offset
+        bytes[80..88].copy_from_slice(&0x1_0000_0000u64.to_le_bytes());
+        bytes[88..96].copy_from_slice(&0x1_0000_0000u64.to_le_bytes());
+        bytes[96] = 8; // file length
+        bytes[104] = 8; // memory length
+        bytes[112] = 8; // alignment
+        bytes[120] = 0x95; // exit
+        bytes
+    }
+
+    #[test]
+    fn rejects_a_single_changed_byte_of_code() -> Result<()> {
+        let elf = stripped_elf();
+        let resolver = Symbolizer::from_elf(&elf, Some(&elf))?;
+        assert!(resolver.resolve(0)?.is_empty());
+        assert!(resolver.resolve(u64::MAX)?.is_empty());
+        let mut changed = elf.clone();
+        changed[120] ^= 1;
+        assert!(Symbolizer::from_elf(&elf, Some(&changed)).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn semantic_labels_require_the_implementing_trait_or_qualified_helper() {
+        assert_eq!(
+            phase("<vault::Deposit as anchor_lang::Accounts<B>>::try_accounts"),
+            Some("Anchor account validation")
+        );
+        assert_eq!(phase("vault::try_accounts"), None);
+        assert_eq!(
+            phase("pinocchio::entrypoint::deserialize::<255>"),
+            Some("Pinocchio account parsing")
+        );
     }
 }

@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "name": "create associated token account",
+  "payer": "US517G5965aydkZ46HS38QLi7UQiSojurfbQfKCELFx",
+  "accounts": [
+    {
+      "address": "US517G5965aydkZ46HS38QLi7UQiSojurfbQfKCELFx",
+      "owner": "11111111111111111111111111111111",
+      "lamports": 100000000
+    },
+    {
+      "address": "YMN9Qj5jPNp7j14VPcML1B6xGgcPWVZUGLFU3Mnyfaf",
+      "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "lamports": 3000000,
+      "data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+    }
+  ],
+  "instructions": [
+    {
+      "program_id": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+      "accounts": [
+        {
+          "address": "US517G5965aydkZ46HS38QLi7UQiSojurfbQfKCELFx",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "address": "BKwy7yDVUWfFVHSE2GrEJeNhxbt3Fe4Q9Hb4hj2UDk5F",
+          "writable": true
+        },
+        {
+          "address": "US517G5965aydkZ46HS38QLi7UQiSojurfbQfKCELFx"
+        },
+        {
+          "address": "YMN9Qj5jPNp7j14VPcML1B6xGgcPWVZUGLFU3Mnyfaf"
+        },
+        {
+          "address": "11111111111111111111111111111111"
+        },
+        {
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "data": "AQ=="
+    },
+    {
+      "program_id": "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr",
+      "accounts": [],
+      "data": "dmF1bHQgcmVhZHk="
+    }
+  ]
+}
