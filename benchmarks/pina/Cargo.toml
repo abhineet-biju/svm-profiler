@@ -1,0 +1,23 @@
+[package]
+name = "pina-benchmark"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "pina-benchmark"
+path = "main.rs"
+
+[dependencies]
+anyhow = "=1.0.104"
+base64 = "=0.22.1"
+litesvm = { version = "=0.16.0", features = ["register-tracing"] }
+pina_profile = "=0.25.1"
+serde_json = "=1.0.154"
+solana-program-runtime = "=4.2.2"
+solana-transaction = "=4.1.6"
+svm-profiler = { path = "../.." }
+tempfile = "=3.27.0"
+
+[profile.dev]
+debug = 0

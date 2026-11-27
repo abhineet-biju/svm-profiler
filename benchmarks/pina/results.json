@@ -1,0 +1,623 @@
+{
+  "pina_profile": "0.25.1",
+  "upstream_revision": "9e51835303344bec30759021466cee4ee95e68f1",
+  "trace_host": "LiteSVM 0.16.0 / Agave 4.2.2, independent stock register trace",
+  "frame_columns": [
+    "oracle_index",
+    "executed_instructions",
+    "syscall_invocations",
+    "observed_discriminator_bytes",
+    "instructions_with_leaf_line"
+  ],
+  "cases": {
+    "hook-denial": {
+      "wire_sha256": "6da6ae89334a8b28666665606ae3c0ea12c3e54f072b8cea33702020dfd50dae",
+      "host": {
+        "compute_units": 30444,
+        "error": {
+          "InstructionError": [
+            0,
+            "InvalidAccountOwner"
+          ]
+        }
+      },
+      "frames": [
+        [
+          0,
+          2245,
+          10,
+          1,
+          1891
+        ],
+        [
+          2,
+          10890,
+          34,
+          1,
+          0
+        ],
+        [
+          3,
+          164,
+          0,
+          8,
+          155
+        ]
+      ]
+    },
+    "hook-success": {
+      "wire_sha256": "212628ece6361b2eb361ab0514b91c91afdcdbcd61202e82b5fd7525a36bb803",
+      "host": {
+        "compute_units": 32822,
+        "error": null
+      },
+      "frames": [
+        [
+          0,
+          2703,
+          11,
+          1,
+          2311
+        ],
+        [
+          2,
+          11723,
+          34,
+          1,
+          0
+        ],
+        [
+          3,
+          178,
+          0,
+          8,
+          165
+        ],
+        [
+          4,
+          107,
+          2,
+          1,
+          87
+        ]
+      ]
+    },
+    "meteora-create-position-disabled": {
+      "wire_sha256": "27bebbc1746d93ea893a9253baef1055ce83298bd13064bbe2e5cce9b98c0bc3",
+      "host": {
+        "compute_units": 34348,
+        "error": {
+          "InstructionError": [
+            0,
+            {
+              "Custom": 6003
+            }
+          ]
+        }
+      },
+      "frames": [
+        [
+          0,
+          15482,
+          72,
+          8,
+          0
+        ],
+        [
+          2,
+          778,
+          4,
+          1,
+          0
+        ],
+        [
+          3,
+          871,
+          4,
+          1,
+          0
+        ],
+        [
+          4,
+          1692,
+          5,
+          1,
+          0
+        ],
+        [
+          6,
+          1833,
+          6,
+          1,
+          0
+        ]
+      ]
+    },
+    "meteora-create-position": {
+      "wire_sha256": "94136fcc7ec9359174d1535657a2ade4599d9a59d5363a92fbba612b16967ff9",
+      "host": {
+        "compute_units": 47520,
+        "error": null
+      },
+      "frames": [
+        [
+          0,
+          19093,
+          84,
+          8,
+          0
+        ],
+        [
+          2,
+          778,
+          4,
+          1,
+          0
+        ],
+        [
+          3,
+          871,
+          4,
+          1,
+          0
+        ],
+        [
+          4,
+          1692,
+          5,
+          1,
+          0
+        ],
+        [
+          6,
+          1833,
+          6,
+          1,
+          0
+        ],
+        [
+          8,
+          3303,
+          25,
+          1,
+          0
+        ],
+        [
+          10,
+          1701,
+          6,
+          1,
+          0
+        ],
+        [
+          11,
+          81,
+          0,
+          8,
+          0
+        ]
+      ]
+    },
+    "p-token-account-size": {
+      "wire_sha256": "c288db0ea8555c5131b97225cbc093a64cdc10f6b943ed2da6afb0eb4a503e45",
+      "host": {
+        "compute_units": 183,
+        "error": null
+      },
+      "frames": [
+        [
+          0,
+          83,
+          1,
+          1,
+          0
+        ]
+      ]
+    },
+    "squads-heap-32768": {
+      "wire_sha256": "ae87573da9babcdb463e716c06a3e7b16cda4b0f88d0fd1d54e5e40e92f4c761",
+      "host": {
+        "compute_units": 63337,
+        "error": null
+      },
+      "frames": [
+        [
+          1,
+          14680,
+          56,
+          8,
+          11608
+        ],
+        [
+          2,
+          4652,
+          15,
+          8,
+          3815
+        ],
+        [
+          3,
+          2703,
+          11,
+          1,
+          2311
+        ],
+        [
+          5,
+          11723,
+          34,
+          1,
+          0
+        ],
+        [
+          6,
+          178,
+          0,
+          8,
+          165
+        ],
+        [
+          7,
+          107,
+          2,
+          1,
+          87
+        ]
+      ]
+    },
+    "squads-heap-65536": {
+      "wire_sha256": "bdb496feb893aea30db736eeeefc99fcbf12f7fb22533359735390c8856dbd07",
+      "host": {
+        "compute_units": 63385,
+        "error": null
+      },
+      "frames": [
+        [
+          1,
+          14680,
+          56,
+          8,
+          11608
+        ],
+        [
+          2,
+          4652,
+          15,
+          8,
+          3815
+        ],
+        [
+          3,
+          2703,
+          11,
+          1,
+          2311
+        ],
+        [
+          5,
+          11723,
+          34,
+          1,
+          0
+        ],
+        [
+          6,
+          178,
+          0,
+          8,
+          165
+        ],
+        [
+          7,
+          107,
+          2,
+          1,
+          87
+        ]
+      ]
+    },
+    "squads-limit-51450": {
+      "wire_sha256": "01c23d77d2f825886086f326939b53d39373d3cf07800632ab0313a1587f2a1c",
+      "host": {
+        "compute_units": 51450,
+        "error": {
+          "InstructionError": [
+            2,
+            "ProgramFailedToComplete"
+          ]
+        }
+      },
+      "frames": [
+        [
+          2,
+          13197,
+          45,
+          8,
+          10173
+        ],
+        [
+          4,
+          2245,
+          10,
+          1,
+          1891
+        ],
+        [
+          6,
+          10890,
+          34,
+          1,
+          0
+        ],
+        [
+          7,
+          101,
+          0,
+          8,
+          97
+        ]
+      ]
+    },
+    "squads-limit-64000": {
+      "wire_sha256": "f27d16e495251a64c2bb4320c64eb2b4a5876c93883846e96f32cd9e64187ab2",
+      "host": {
+        "compute_units": 63487,
+        "error": null
+      },
+      "frames": [
+        [
+          2,
+          14680,
+          56,
+          8,
+          11608
+        ],
+        [
+          3,
+          4652,
+          15,
+          8,
+          3815
+        ],
+        [
+          4,
+          2703,
+          11,
+          1,
+          2311
+        ],
+        [
+          6,
+          11723,
+          34,
+          1,
+          0
+        ],
+        [
+          7,
+          178,
+          0,
+          8,
+          165
+        ],
+        [
+          8,
+          107,
+          2,
+          1,
+          87
+        ]
+      ]
+    },
+    "squads-transfer-hook-denial": {
+      "wire_sha256": "8947177c02c36fe7325e561dae593720ae762d680b25170d319547db94d9fe10",
+      "host": {
+        "compute_units": 51214,
+        "error": {
+          "InstructionError": [
+            0,
+            "InvalidAccountOwner"
+          ]
+        }
+      },
+      "frames": [
+        [
+          0,
+          13197,
+          45,
+          8,
+          10173
+        ],
+        [
+          2,
+          2245,
+          10,
+          1,
+          1891
+        ],
+        [
+          4,
+          10890,
+          34,
+          1,
+          0
+        ],
+        [
+          5,
+          164,
+          0,
+          8,
+          155
+        ]
+      ]
+    },
+    "squads-transfer-hook-success": {
+      "wire_sha256": "3d48bfece3543eb166bb482bd519f3f698905c926149ce1f6fce90a9af273650",
+      "host": {
+        "compute_units": 63187,
+        "error": null
+      },
+      "frames": [
+        [
+          0,
+          14680,
+          56,
+          8,
+          11608
+        ],
+        [
+          1,
+          4652,
+          15,
+          8,
+          3815
+        ],
+        [
+          2,
+          2703,
+          11,
+          1,
+          2311
+        ],
+        [
+          4,
+          11723,
+          34,
+          1,
+          0
+        ],
+        [
+          5,
+          178,
+          0,
+          8,
+          165
+        ],
+        [
+          6,
+          107,
+          2,
+          1,
+          87
+        ]
+      ]
+    },
+    "squads-vault-ata-unfunded": {
+      "wire_sha256": "cb15b8c215d80262ad398ded564a15424f3080f87e6d2056e2d97075fd01869f",
+      "host": {
+        "compute_units": 25220,
+        "error": {
+          "InstructionError": [
+            0,
+            {
+              "Custom": 1
+            }
+          ]
+        }
+      },
+      "frames": [
+        [
+          0,
+          7803,
+          32,
+          8,
+          5945
+        ],
+        [
+          2,
+          4420,
+          7,
+          1,
+          0
+        ],
+        [
+          3,
+          83,
+          1,
+          1,
+          0
+        ]
+      ]
+    },
+    "squads-vault-ata": {
+      "wire_sha256": "314ff34757ca6d6f3398cbb349716f8e67111bb8e98daeccc1240aaad3b912f9",
+      "host": {
+        "compute_units": 38806,
+        "error": null
+      },
+      "frames": [
+        [
+          0,
+          8815,
+          43,
+          8,
+          6909
+        ],
+        [
+          1,
+          4179,
+          14,
+          8,
+          3392
+        ],
+        [
+          2,
+          7099,
+          10,
+          1,
+          0
+        ],
+        [
+          3,
+          83,
+          1,
+          1,
+          0
+        ],
+        [
+          5,
+          38,
+          0,
+          1,
+          0
+        ],
+        [
+          6,
+          125,
+          1,
+          1,
+          0
+        ]
+      ]
+    }
+  },
+  "line_comparison": {
+    "external_elfs": 4,
+    "visits": {
+      "svm_profiler": {
+        "correct_unmapped": 64304,
+        "correct_line": 116975
+      },
+      "pina": {
+        "correct_unmapped": 63712,
+        "correct_line": 114120,
+        "extra_line": 592,
+        "wrong_line": 2467,
+        "missed_line": 388
+      }
+    },
+    "unique_pcs": {
+      "svm_profiler": {
+        "correct_unmapped": 10112,
+        "correct_line": 5768
+      },
+      "pina": {
+        "correct_unmapped": 10072,
+        "correct_line": 5504,
+        "extra_line": 40,
+        "wrong_line": 223,
+        "missed_line": 41
+      }
+    }
+  }
+}

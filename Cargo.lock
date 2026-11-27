@@ -4189,6 +4189,7 @@ dependencies = [
  "solana-account",
  "solana-address 2.6.1",
  "solana-address-lookup-table-interface",
+ "solana-bpf-loader-program",
  "solana-clock",
  "solana-instruction",
  "solana-keypair",

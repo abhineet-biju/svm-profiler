@@ -12,7 +12,7 @@ cargo build --release --locked
 ./target/release/svm-profiler profile fixtures/create-ata.json --html create-ata.html
 ```
 
-The example creates an associated token account and executes a memo. It runs offline once Cargo has downloaded the locked dependencies. It includes a native System Program invocation and several sBPF token invocations. The text report shows each invocation's inclusive and exclusive CU. The offline HTML report lets you inspect source costs, framework phases, individual syscalls, accounts, and logs. Use `--format json` for machine-readable results. Output files use new paths so an accidental `-o fixture.json` cannot overwrite an input.
+The example creates an associated token account and executes a memo. It runs offline once Cargo has downloaded the locked dependencies. It includes a native System Program invocation and several sBPF token invocations. The text report shows each invocation's inclusive and exclusive CU. The offline HTML report lets you inspect source costs, guest functions, framework phases, individual syscalls, accounts, and logs. Use `--format json` for machine-readable results. Output files use new paths so an accidental `-o fixture.json` cannot overwrite an input.
 
 For a program built with Anchor, Pinocchio, or native Rust, pass a fixture containing the transaction and its starting accounts. A fixture can refer to a release ELF by relative path or carry the program as captured on-chain account bytes. The CLI accepts a program ID for each artifact override.
 
@@ -69,10 +69,11 @@ A comparison exits with **0** when it satisfies the policy, **2** on an unexpect
 The pinned engine is **Agave 4.2.2, solana-sbpf 0.21.1 and LiteSVM 0.16.0**. One run uses the unmodified runtime. The second observes its registered builtin and syscall entry points and captures the sBPF instruction trace. Both runs use the same input. A discrepancy in CU, result, receipt or watched account state stops the profile.
 
 - **Inclusive CU** is the invocation's meter delta. **Self CU** subtracts its direct child invocations. A CPI syscall's self cost includes caller-side runtime charges. The child program's execution appears in its own frame.
-- **Guest CU** covers instruction steps that can be assigned from the execution trace and meter checkpoints. A failed syscall or VM fault can leave observed PCs after the last settled checkpoint. The report keeps their visit counts and leaves uncertain costs in the frame's runtime remainder. The enclosing invocation and transaction totals still come from the meter.
+- **Guest CU** counts funded instructions. On a typed instruction-meter exhaustion, the final known budget pays for the corresponding prefix of the ordered trace. The JIT can record additional PCs before checking the meter. The report preserves those visits separately. Other VM failures can burn the remaining budget. Any cost that cannot be assigned stays in the frame’s runtime remainder.
+- **Guest functions** group measured costs by executed entry PC, including indirect calls in stripped binaries. Self CU combines guest instructions with their exclusive syscall charges. Inclusive CU includes guest callees within the same Solana invocation and counts recursion once. A larger VM heap or a child CPI has its own accounting. The Functions tab links each entry to its contributing source or PC groups.
 - **Source coverage** counts CU with a matched file and line in the debug information. A phase carries the symbol that supports its label. Optimized code can assign several constraints to one derive location. Stripped callees retain their invocation costs, guest PCs and syscall charges.
 - A failed transaction can expose a chain of terminal CPI calls. The report follows a parent into a child only when the final observed guest step was a failed syscall and that child also failed. The remaining budget at entry and exit shows where a deep call ran out. An error before dispatch or during transaction post-processing may have no failed guest frame.
-- For an invocation that reached guest code, the report identifies its heap provisioning charge within runtime CU. A larger heap can cost CU each time a program is invoked, including nested calls.
+- A larger heap can cost CU on every guest invocation, including nested calls. Heap CU is part of the runtime charge. If setup exhausts the budget before guest entry, the Agave diagnostic and meter identify the required and available CU.
 - A successful PDA search records its observed cost and derives its attempt count using the pinned runtime's per-round charge. Native builtins have invocation costs without guest source frames.
 
 These are execution CU for the supplied inputs. Elapsed validator CPU time, landing probability and the requested priority fee are different measurements.
@@ -91,7 +92,7 @@ The importer records missing sysvars, the Clock source, and assumptions about th
 
 ## Reproduce the accuracy checks
 
-The [external protocol corpus](fixtures/protocols/README.md) covers Meteora DAMM v2, Squads v4, Solana Foundation Subscriptions and P-Token, including depth-four CPI, policy denial, fee and rollback checks, VM budget exhaustion, and enlarged heaps.
+The [external protocol corpus](fixtures/protocols/README.md) covers Meteora DAMM v2, Squads v4, Solana Foundation Subscriptions and P-Token, including depth-four CPI, policy denial, fee and rollback checks, VM budget exhaustion, and enlarged heaps. The [profiler comparison](benchmarks/README.md) runs Pina, svmScope and Camshaft on the same corpus and lists agreement for each supported measurement.
 
 The [AMM fixtures and build instructions](fixtures/amm/README.md) cover matched Anchor and Pinocchio release binaries. A separate stock Agave 4.2.2 validator reproduced both swap totals and their account effects.
 
