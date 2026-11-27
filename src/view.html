@@ -86,7 +86,7 @@ summary{cursor:pointer;font-weight:600}pre,.long{white-space:pre-wrap;overflow-w
   <section class="panel" id="frame-details" hidden>
     <div class="detail-head"><div><h2 id="frame-name"></h2><p class="program" id="program"></p><p id="frame-failure" class="error" hidden></p></div></div>
     <div class="charges" id="charges"></div>
-    <div class="tabs" aria-label="Frame data"><button type="button" class="tab" id="sites-tab" aria-pressed="true">Source costs</button><button type="button" class="tab" id="phases-tab" aria-pressed="false">Phases</button><button type="button" class="tab" id="syscalls-tab" aria-pressed="false">Syscalls</button></div>
+    <div class="tabs" aria-label="Frame data"><button type="button" class="tab" id="sites-tab" aria-pressed="true">Source costs</button><button type="button" class="tab" id="functions-tab" aria-pressed="false">Functions</button><button type="button" class="tab" id="phases-tab" aria-pressed="false">Phases</button><button type="button" class="tab" id="syscalls-tab" aria-pressed="false">Syscalls</button></div>
     <div class="content"><label for="filter" class="sr">Filter the current table</label><input id="filter" type="search" autocomplete="off"><div id="table-area"></div><div class="page" id="pager"></div></div>
   </section>
 </div>
@@ -138,7 +138,7 @@ const siteName = site => {
     return "PC " + pcs[0] + (pcs.length > 1 ? " +" + num(pcs.length - 1) : "");
 };
 const stackId = record => record.stack || 0;
-let frame, tab = "sites", page = 0, selectedPhase = null;
+let frame, syscallNames, tab = "sites", page = 0, selectedPhase = null, selectedFunction = null;
 const rowsPerPage = 30;
 
 function header() {
@@ -215,7 +215,14 @@ function header() {
 }
 
 function selectFrame(f) {
-    frame = f; page = 0; selectedPhase = null; $("filter").value = "";
+    frame = f; page = 0; selectedPhase = null; selectedFunction = null; $("filter").value = "";
+    syscallNames = new Map();
+    for (const call of f.syscalls) {
+        if (call.stack == null) continue;
+        const entry = f.stacks[call.stack-1]?.target_pc ?? f.entry_pc;
+        if (!syscallNames.has(entry)) syscallNames.set(entry, new Set());
+        syscallNames.get(entry).add(call.name);
+    }
     $("frame-details").hidden = false;
     for (const b of $("frames").children) b.setAttribute("aria-current", String(Number(b.dataset.index) === f.index));
     $("frame-name").textContent = "Invocation " + f.index + (names.has(f.program) ? " · " + names.get(f.program) : "");
@@ -227,6 +234,8 @@ function selectFrame(f) {
         const call = f.syscalls[f.failure.terminal_syscall];
         const site = call ? " · " + call.name + (call.pc == null ? "" : " at PC " + call.pc) : "";
         fail.textContent = f.failure.error + site;
+        if (f.failure.exhausted_budget_steps != null) fail.textContent += " · " + num(f.failure.exhausted_budget_steps) + " steps funded after the last meter checkpoint";
+        if (f.failure.required_heap_cu != null) fail.textContent += " · heap setup required " + num(f.failure.required_heap_cu) + " CU, " + num(f.heap_cu) + " CU available";
     }
     $("charges").replaceChildren();
     for (const [label, value] of [["Inclusive CU",f.inclusive_cu],["Self CU",f.exclusive_cu],["Guest CU",f.guest_cu],["Syscall CU",f.syscall_cu],["Runtime / unresolved CU",f.runtime_cu]]) {
@@ -237,8 +246,9 @@ function selectFrame(f) {
     render();
 }
 function selectTab(name) {
-    tab = name; page = 0; selectedPhase = null; $("filter").value = "";
+    tab = name; page = 0; selectedPhase = null; selectedFunction = null; $("filter").value = "";
     $("sites-tab").setAttribute("aria-pressed",String(tab === "sites"));
+    $("functions-tab").setAttribute("aria-pressed",String(tab === "functions"));
     $("syscalls-tab").setAttribute("aria-pressed",String(tab === "syscalls"));
     $("phases-tab").setAttribute("aria-pressed",String(tab === "phases"));
     render();
@@ -275,7 +285,10 @@ function listPcHits(cell, site) {
     const more = button("Show more PCs", append, "control");
     let count = 0;
     function append() {
-        const block = entries.slice(count,count + 40).map(([pc,hits]) => pc + " × " + num(hits));
+        const block = entries.slice(count,count + 40).map(([pc,hits]) => {
+            const missing = site.pc_hits_without_guest_cu?.[pc];
+            return pc + " × " + num(hits) + (missing ? " (" + num(hits - missing) + " guest CU)" : "");
+        });
         list.append(document.createTextNode((count ? " · " : "") + block.join(" · ")));
         count += block.length; more.hidden = count >= entries.length;
     }
@@ -367,22 +380,45 @@ function phaseTable(query, area) {
     }
     if (body.rows.length) area.append(table); else area.append(make("p","No matching phase costs.","empty"));
 }
+function functionRow(f, tr) {
+    const cell = make("td"), label = (f.name || "Unnamed function") + " · PC " + f.entry_pc;
+    cell.append(button(label, () => {
+        selectTab("sites"); selectedFunction = f.entry_pc; $("filter").value = "Entry PC " + f.entry_pc; render();
+    }, "link"));
+    const names = syscallNames.get(f.entry_pc);
+    if (names) cell.append(make("div", [...names].join(", "), "where"));
+    tr.append(cell, ...[f.calls,f.observed_instructions,f.guest_cu,f.syscall_cu,f.guest_cu+f.syscall_cu,f.inclusive_cu].map(v => make("td",num(v),"num")));
+}
 function render() {
     if (!frame) return;
-    const sites = tab === "sites", query = $("filter").value.trim().toLowerCase();
-    $("filter").placeholder = tab === "phases" ? "Filter phases" : sites ? "Filter by function, phase, file, or PC" : "Filter by syscall or PC";
+    const query = $("filter").value.trim().toLowerCase();
     const area = $("table-area"), pager = $("pager"); area.replaceChildren(); pager.replaceChildren();
+    const filterLabels = {phases:"Filter phases", sites:"Filter by function, phase, file, or PC", functions:"Filter by function, syscall, or entry PC", syscalls:"Filter by syscall or PC"};
+    $("filter").placeholder = filterLabels[tab];
     if (tab === "phases") { phaseTable(query,area); return; }
-    const rows = sites ? frame.sites.filter(site => selectedPhase ? (site.phase?.name || "Unclassified") === selectedPhase :
-      !query || siteName(site).toLowerCase().includes(query) || (site.phase?.name || "Unclassified").toLowerCase().includes(query) || site.source.some(loc => [loc.function,where(loc),loc.phase].some(s => s?.toLowerCase().includes(query))) || Object.hasOwn(site.pc_hits,query))
-      .sort((a,b) => (b.guest_cu+b.syscall_cu)-(a.guest_cu+a.syscall_cu))
-      : frame.syscalls.filter(call => !query || call.name.toLowerCase().includes(query) || String(call.pc) === query);
-    if (!rows.length) { area.append(make("p",query ? "No matching rows." : sites ? "No guest source sites in this invocation." : "No observed syscalls in this invocation.","empty")); return; }
+    let rows, headers, draw, empty;
+    if (tab === "functions") {
+        rows = frame.functions.filter(f => !query || (f.name || "Unnamed function").toLowerCase().includes(query) || String(f.entry_pc) === query || [...(syscallNames.get(f.entry_pc) || [])].some(name => name.toLowerCase().includes(query)));
+        headers = ["Function entry","Calls","Observed steps","Guest CU","Syscall CU","Self CU","Inclusive CU"];
+        draw = functionRow; empty = "No guest function executed in this invocation.";
+        if (rows.length) area.append(make("p","Self CU includes guest instructions and their syscalls. Inclusive CU also includes guest callees in this invocation. Child CPIs and runtime charges are accounted separately.","small"));
+    } else if (tab === "sites") {
+        rows = frame.sites.filter(site => {
+            if (selectedFunction != null) return (frame.stacks[site.stack-1]?.target_pc ?? frame.entry_pc) === selectedFunction;
+            if (selectedPhase) return (site.phase?.name || "Unclassified") === selectedPhase;
+            return !query || siteName(site).toLowerCase().includes(query) || (site.phase?.name || "Unclassified").toLowerCase().includes(query) || site.source.some(loc => [loc.function,where(loc),loc.phase].some(s => s?.toLowerCase().includes(query))) || Object.hasOwn(site.pc_hits,query);
+        }).sort((a,b) => (b.guest_cu+b.syscall_cu)-(a.guest_cu+a.syscall_cu));
+        headers = ["Source or PC group","Guest CU","Syscall CU"]; draw = siteRow; empty = "No guest source sites in this invocation.";
+    } else {
+        rows = frame.syscalls.filter(call => !query || call.name.toLowerCase().includes(query) || String(call.pc) === query);
+        headers = ["Syscall","PC","Self CU","Inclusive CU"]; draw = callRow; empty = "No observed syscalls in this invocation.";
+    }
+    if (!rows.length) { area.append(make("p",query ? "No matching rows." : empty,"empty")); return; }
     const wrap = make("div",null,"table-wrap"), table = make("table");
     const head = table.createTHead().insertRow();
-    (sites ? ["Source or PC group","Guest CU","Syscall CU"] : ["Syscall","PC","Self CU","Inclusive CU"]).forEach((text,i) => head.append(make("th",text,i ? "num" : "")));
+    headers.forEach((text,i) => head.append(make("th",text,i ? "num" : "")));
     const body = table.createTBody(), start = page * rowsPerPage;
-    for (const record of rows.slice(start,start+rowsPerPage)) (sites ? siteRow : callRow)(record,body.insertRow());
+    for (const record of rows.slice(start,start+rowsPerPage)) draw(record,body.insertRow());
     wrap.append(table); area.append(wrap);
     if (rows.length > rowsPerPage) {
         pager.append(make("span",(start+1) + "–" + Math.min(start+rowsPerPage,rows.length) + " of " + num(rows.length),"small"));
@@ -410,10 +446,11 @@ function appendFrame(f) {
 for (const root of children.get(null) || []) appendFrame(root);
 if (profile.frames.length) selectFrame(profile.frames.find(f => f.index === (profile.outcome.failure_path?.at(-1) ?? profile.outcome.failed_instruction)) || profile.frames[0]);
 else $("frames").append(make("p","No invocations recorded.","empty"));
+$("functions-tab").addEventListener("click",() => selectTab("functions"));
 $("sites-tab").addEventListener("click",() => selectTab("sites"));
 $("syscalls-tab").addEventListener("click",() => selectTab("syscalls"));
 $("phases-tab").addEventListener("click",() => selectTab("phases"));
-$("filter").addEventListener("input",() => { page = 0; selectedPhase = null; render(); });
+$("filter").addEventListener("input",() => { page = 0; selectedPhase = null; selectedFunction = null; render(); });
 </script>
 </body>
 </html>

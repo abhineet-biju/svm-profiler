@@ -10,6 +10,8 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
+pub use crate::functions::GuestFunction;
+
 use crate::{
     fixture::Fixture,
     meter::{InvocationCharge, SyscallCharge},
@@ -79,6 +81,7 @@ pub struct Invocation {
     pub succeeded: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub failure: Option<InvocationFailure>,
+    pub entry_pc: Option<u64>,
     pub last_pc: Option<u64>,
     pub entry_remaining_cu: Option<u64>,
     pub inclusive_cu: Option<u64>,
@@ -87,17 +90,23 @@ pub struct Invocation {
     pub syscall_cu: u64,
     /// Includes native execution, loader charges and budget depleted on VM faults.
     pub runtime_cu: Option<u64>,
-    /// Part of runtime_cu. A guest PC confirms that Agave provisioned the VM heap.
+    /// Part of runtime_cu, including a partial heap debit when Agave reports setup exhaustion.
     pub heap_cu: Option<u64>,
     pub phases: crate::phases::PhaseSummary,
     pub sites: Vec<Site>,
     pub syscalls: Vec<Call>,
     pub stacks: Vec<Caller>,
+    pub functions: Vec<GuestFunction>,
 }
 
 #[derive(Debug, Serialize)]
 pub struct InvocationFailure {
     pub error: String,
+    /// Guest steps covered by the instruction budget after the last syscall checkpoint.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub exhausted_budget_steps: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub required_heap_cu: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub guest_return_status: Option<u64>,
     /// Index in this invocation's syscalls, when the guest stopped at a failed call.
@@ -127,6 +136,9 @@ pub struct Site {
     pub source: Vec<SourceFrame>,
     /// Keys are instruction indices in the guest text section.
     pub pc_hits: BTreeMap<u64, u64>,
+    /// Visits that could not be assigned one guest CU at this PC.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub pc_hits_without_guest_cu: BTreeMap<u64, u64>,
     pub guest_cu: u64,
     pub syscall_cu: u64,
 }
@@ -315,7 +327,11 @@ fn failure_path(frames: &[Invocation], root: Option<usize>) -> Vec<usize> {
     path
 }
 
-fn settled_steps(frame: &Frame, calls: &[SyscallCharge], succeeded: bool) -> Result<Vec<bool>> {
+fn settled_steps(
+    frame: &Frame,
+    calls: &[SyscallCharge],
+    meter: Option<&InvocationCharge>,
+) -> Result<(Vec<bool>, Option<u64>)> {
     let mut settled = vec![false; frame.pcs.len()];
     let mut start = 0;
     for call in calls {
@@ -333,11 +349,32 @@ fn settled_steps(frame: &Frame, calls: &[SyscallCharge], succeeded: bool) -> Res
         }
         start = index + 1;
     }
-    // A fault can burn the remaining budget after the last JIT meter checkpoint.
-    if succeeded {
+    if meter.is_some_and(|m| m.completed_guest(frame)) {
         settled[start..].fill(true);
+    } else if let Some(count) = meter.and_then(|m| budget_at_final_checkpoint(m, calls))
+        && let Some(prefix) = settled[start..].get_mut(..count)
+    {
+        // The JIT can record later PCs before checking the instruction budget.
+        prefix.fill(true);
+        return Ok((settled, Some(count as u64)));
     }
-    Ok(settled)
+    Ok((settled, None))
+}
+
+fn budget_at_final_checkpoint(meter: &InvocationCharge, calls: &[SyscallCharge]) -> Option<usize> {
+    if !meter.instruction_meter_exhausted || meter.entry_remaining_cu != Some(meter.inclusive_cu) {
+        return None;
+    }
+    let mut remaining = meter.inclusive_cu.checked_sub(meter.guest_heap_cost?)?;
+    for call in calls {
+        if call.trace_index.is_none() || call.error.is_some() {
+            return None;
+        }
+        remaining = remaining
+            .checked_sub(call.guest_batch_cu)?
+            .checked_sub(call.inclusive_cu)?;
+    }
+    usize::try_from(remaining).ok()
 }
 
 fn attribute(
@@ -365,11 +402,7 @@ fn attribute(
             })
         })
         .collect::<Result<_>>()?;
-    let settled = settled_steps(
-        &frame,
-        &charges,
-        meter.is_some_and(|m| m.completed_guest(&frame)),
-    )?;
+    let (settled, exhausted_budget_steps) = settled_steps(&frame, &charges, meter)?;
     let mut pcs = BTreeMap::<(u32, u64), PcCost>::new();
     ensure!(
         frame.pcs.len() == frame.stack_ids.len(),
@@ -400,9 +433,13 @@ fn attribute(
     let runtime_cu = own.map(|cu| cu.checked_sub(guest_cu + syscall_cu)
         .with_context(|| format!("guest ({guest_cu}) and syscall ({syscall_cu}) charges exceed {cu} CU in frame {}", frame.index)))
         .transpose()?;
-    let heap_cu = meter
-        .filter(|_| !frame.pcs.is_empty())
-        .and_then(|m| m.guest_heap_cost);
+    let heap_cu = meter.and_then(|m| {
+        if m.heap_setup_exhausted {
+            Some(m.inclusive_cu)
+        } else {
+            m.guest_heap_cost.filter(|_| !frame.pcs.is_empty())
+        }
+    });
     if let (Some(heap), Some(runtime)) = (heap_cu, runtime_cu) {
         ensure!(
             heap <= runtime,
@@ -429,11 +466,25 @@ fn attribute(
             source,
             guest_cu: group.iter().map(|(_, c)| c.guest).sum(),
             syscall_cu: group.iter().map(|(_, c)| c.syscall).sum(),
+            pc_hits_without_guest_cu: group
+                .iter()
+                .filter(|(_, c)| c.visits > c.guest)
+                .map(|(pc, c)| (*pc, c.visits - c.guest))
+                .collect(),
             pc_hits: group.into_iter().map(|(pc, c)| (pc, c.visits)).collect(),
         })
         .collect();
     let phases = crate::phases::summarize(&stacks, &mut sites, syscall_cu, runtime_cu)?;
+    let functions = crate::functions::summarize(
+        frame.pcs.first().copied(),
+        &frame.stacks,
+        &frame.stack_ids,
+        &sites,
+        &resolved,
+    )?;
     let failure = meter.filter(|m| !m.succeeded).map(|m| InvocationFailure {
+        exhausted_budget_steps,
+        required_heap_cu: m.guest_heap_cost.filter(|_| m.heap_setup_exhausted),
         error: m
             .instruction_error
             .as_ref()
@@ -449,6 +500,7 @@ fn attribute(
     });
     Ok(Invocation {
         phases,
+        functions,
         index: frame.index,
         parent: frame.parent,
         depth: frame.depth,
@@ -456,6 +508,7 @@ fn attribute(
         instruction_hex: hex::encode(frame.instruction_data),
         succeeded: meter.map(|m| m.succeeded),
         failure,
+        entry_pc: frame.pcs.first().copied(),
         last_pc: frame.pcs.last().copied(),
         entry_remaining_cu: meter.and_then(|m| m.entry_remaining_cu),
         inclusive_cu: meter.map(|m| m.inclusive_cu),

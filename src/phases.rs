@@ -177,6 +177,7 @@ mod tests {
             source: vec![symbol("try_accounts", "Anchor account validation")],
         }];
         let site = |source, guest_cu, syscall_cu| Site {
+            pc_hits_without_guest_cu: Default::default(),
             stack: 1,
             source,
             guest_cu,

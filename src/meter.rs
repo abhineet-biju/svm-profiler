@@ -4,12 +4,14 @@ use std::{cell::RefCell, collections::BTreeMap, sync::OnceLock};
 
 use litesvm::LiteSVM;
 use serde::{Deserialize, Serialize};
+use solana_instruction::error::InstructionError;
 use solana_program_runtime::{
     invoke_context::InvokeContext,
     program_cache_entry::{ProgramCacheEntry, ProgramCacheEntryType},
 };
 use solana_sbpf::{
     elf::ElfError,
+    error::{EbpfError, ProgramResult},
     program::{BuiltinFunction, BuiltinProgram, JitCompiler},
     vm::{ContextObject, EbpfVm, EncryptedHostAddressToEbpfVm},
 };
@@ -35,14 +37,18 @@ pub struct InvocationCharge {
     /// Agave's heap setup charge if this dispatch enters the guest VM.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub guest_heap_cost: Option<u64>,
+    #[serde(default)]
+    pub heap_setup_exhausted: bool,
     /// Whether the builtin dispatcher returned success for this invocation.
     pub succeeded: bool,
     /// Typed error returned by the native loader, when present. The guest's
     /// final EXIT and r0 disambiguate an ordinary program error from a VM trap.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub instruction_error: Option<solana_instruction::error::InstructionError>,
+    pub instruction_error: Option<InstructionError>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vm_error: Option<String>,
+    #[serde(default)]
+    pub instruction_meter_exhausted: bool,
 }
 
 impl InvocationCharge {
@@ -229,20 +235,35 @@ fn observe_builtin(mut address: VmAddress, a: u64, b: u64, c: u64, d: u64, e: u6
             forward(vm, original, [a, b, c, d, e]);
             let succeeded = vm.program_result.is_ok();
             let instruction_error = match &vm.program_result {
-                solana_sbpf::error::ProgramResult::Err(
-                    solana_sbpf::error::EbpfError::SyscallError(error),
-                ) => error
-                    .downcast_ref::<solana_instruction::error::InstructionError>()
-                    .cloned(),
-                _ => None,
-            };
-            let vm_error = match &vm.program_result {
-                solana_sbpf::error::ProgramResult::Err(e) if instruction_error.is_none() => {
-                    Some(e.to_string())
+                ProgramResult::Err(EbpfError::SyscallError(error)) => {
+                    error.downcast_ref::<InstructionError>().cloned()
                 }
                 _ => None,
             };
+            let vm_error = match &vm.program_result {
+                ProgramResult::Err(e) if instruction_error.is_none() => Some(e.to_string()),
+                _ => None,
+            };
             let inclusive_cu = before - vm.context().get_remaining();
+            let heap_setup_exhausted = before < guest_heap_cost
+                && inclusive_cu == before
+                && instruction_error == Some(InstructionError::ProgramEnvironmentSetupFailure)
+                && vm.context().get_log_collector().is_some_and(|log| {
+                    log.borrow()
+                        .get_recorded_content()
+                        .last()
+                        .is_some_and(|line| {
+                            line == "Failed to create SBF VM: Computational budget exceeded"
+                        })
+                });
+            let instruction_meter_exhausted = match &vm.program_result {
+                ProgramResult::Err(EbpfError::SyscallError(error)) => matches!(
+                    error.downcast_ref::<EbpfError>(),
+                    Some(EbpfError::ExceededMaxInstructions)
+                ),
+                ProgramResult::Err(EbpfError::ExceededMaxInstructions) => true,
+                _ => false,
+            };
             CAPTURE.with_borrow_mut(|capture| {
                 if let Some(capture) = capture {
                     capture.trace.invocations.push(InvocationCharge {
@@ -252,9 +273,11 @@ fn observe_builtin(mut address: VmAddress, a: u64, b: u64, c: u64, d: u64, e: u6
                         entry_remaining_cu: Some(before),
                         inclusive_cu,
                         guest_heap_cost: Some(guest_heap_cost),
+                        heap_setup_exhausted,
                         succeeded,
                         instruction_error,
                         vm_error,
+                        instruction_meter_exhausted,
                     });
                 }
             });
@@ -292,9 +315,9 @@ fn observe_syscall(
             let first_child = ctx.transaction_context.get_instruction_trace_length();
             forward(vm, original, args);
             let found_pda = name == "sol_try_find_program_address"
-                && matches!(vm.program_result, solana_sbpf::error::ProgramResult::Ok(0));
+                && matches!(vm.program_result, ProgramResult::Ok(0));
             let error = match &vm.program_result {
-                solana_sbpf::error::ProgramResult::Err(e) => Some(e.to_string()),
+                ProgramResult::Err(e) => Some(e.to_string()),
                 _ => None,
             };
             let ctx = vm.context();
@@ -510,11 +533,30 @@ mod tests {
                 .expect("checkpoint overruns must still produce a profile");
         let frame = &profile.frames[1];
         assert_eq!(
-            frame.guest_cu, 0,
-            "no guest batch reached a syscall boundary"
+            frame.failure.as_ref().unwrap().exhausted_budget_steps,
+            Some(14)
         );
-        assert_eq!(frame.runtime_cu, Some(14));
+        assert_eq!(frame.guest_cu, 14);
+        assert_eq!(frame.runtime_cu, Some(0));
         assert_eq!(profile.unattributed_cu, 0);
+    }
+
+    #[test]
+    fn heap_setup_failure_records_only_the_available_budget() -> anyhow::Result<()> {
+        let input = fixture(json!([
+            {"program_id": "ComputeBudget111111111111111111111111111111",
+             "data": STANDARD.encode([1, 0, 0, 1, 0])},
+            {"program_id": "ComputeBudget111111111111111111111111111111",
+             "data": STANDARD.encode([2, 51, 1, 0, 0])},
+            {"program_id": MEMO, "data": STANDARD.encode("memo")}
+        ]));
+        let profile = crate::profile::profile(&input, Path::new("."))?;
+        let frame = &profile.frames[2];
+        assert_eq!(profile.transaction_cu, 307);
+        assert_eq!(frame.entry_pc, None);
+        assert_eq!(frame.failure.as_ref().unwrap().required_heap_cu, Some(8));
+        assert_eq!((frame.runtime_cu, frame.heap_cu), (Some(7), Some(7)));
+        Ok(())
     }
 
     #[test]

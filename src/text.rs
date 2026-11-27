@@ -51,6 +51,12 @@ pub(super) fn display(p: &Profile, top: usize) -> Result<String> {
             )?;
             if let Some(failure) = &f.failure {
                 write!(out, "  [{}] {}", f.index, failure.error)?;
+                if let (Some(required), Some(charged)) = (failure.required_heap_cu, f.heap_cu) {
+                    write!(
+                        out,
+                        ", heap setup required {required} CU with {charged} CU available"
+                    )?;
+                }
                 if let Some(index) = failure.terminal_syscall {
                     let call = &f.syscalls[index].charge;
                     write!(out, " at {}", call.name)?;
@@ -81,6 +87,31 @@ pub(super) fn display(p: &Profile, top: usize) -> Result<String> {
         writeln!(out, "{} CU outside observed frames", p.unattributed_cu)?;
     }
     if top > 0 {
+        let mut functions: Vec<_> = p
+            .frames
+            .iter()
+            .flat_map(|frame| frame.functions.iter().map(move |f| (frame.index, f)))
+            .collect();
+        functions.sort_by_key(|(index, f)| {
+            (
+                std::cmp::Reverse(f.guest_cu + f.syscall_cu),
+                *index,
+                f.entry_pc,
+            )
+        });
+        if !functions.is_empty() {
+            writeln!(out, "\nGuest functions by self CU")?;
+            for (index, f) in functions.into_iter().take(top) {
+                let name = f.name.as_deref().unwrap_or("unnamed function");
+                writeln!(
+                    out,
+                    "{:>8}  [{index}] {name} at PC {} ({} calls)",
+                    f.guest_cu + f.syscall_cu,
+                    f.entry_pc,
+                    f.calls
+                )?;
+            }
+        }
         let mut sites = Vec::new();
         let mut phases = Vec::new();
         for f in &p.frames {

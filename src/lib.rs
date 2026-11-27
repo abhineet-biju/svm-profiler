@@ -3,6 +3,7 @@
 pub mod archive;
 pub mod diff;
 pub mod fixture;
+mod functions;
 pub mod meter;
 pub mod phases;
 pub mod profile;
