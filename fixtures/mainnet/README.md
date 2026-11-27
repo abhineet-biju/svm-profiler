@@ -27,6 +27,9 @@ From the repository root, build the profiler and run the saved corpus. The archi
 
 ```sh
 cargo build --release --locked
+python3 -B fixtures/mainnet/replay.py --format text
 python3 -B fixtures/mainnet/replay.py --out target/mainnet-reports > target/mainnet-results.json
 diff -u fixtures/mainnet/results.json target/mainnet-results.json
 ```
+
+The terminal table shows the landed outcome, deepest CPI level, and replay CU minus receipt CU. A `Failed` row means the replay reproduced the transaction’s on-chain failure. A receipt or frame mismatch exits with an error before printing a verified table. The default output is JSON.

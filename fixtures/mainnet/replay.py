@@ -63,10 +63,29 @@ def replay(case, witness, archive, work, binary, output):
     }
 
 
+def text_report(results):
+    case_width = max(map(len, ["Case", *results]))
+
+    def row(case, outcome, depth, receipt, replay, delta):
+        return (f"{case:<{case_width}}  {outcome:<9}  {depth:>5}  "
+                f"{receipt:>10}  {replay:>9}  {delta:>8}")
+
+    lines = [f"Verified {len(results)} finalized mainnet replays", "",
+             row("Case", "On-chain", "Depth", "Receipt CU", "Replay CU", "Delta CU")]
+    for case, result in results.items():
+        receipt, replay = result["receipt_cu"], result["replay_cu"]
+        outcome = "Succeeded" if result["error"] is None else "Failed"
+        lines.append(row(case, outcome, result["max_depth"], f"{receipt:,}",
+                         f"{replay:,}", f"{replay - receipt:+,}"))
+    return "\n".join(lines)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path, default=ROOT / "target/release/svm-profiler")
     parser.add_argument("--out", type=Path, help="also write an interactive profile per transaction")
+    parser.add_argument("--format", choices=("json", "text"), default="json",
+                        help="print the full JSON results (default) or a terminal table")
     args = parser.parse_args()
     if args.out is not None:
         args.out.mkdir(parents=True, exist_ok=True)
@@ -79,7 +98,7 @@ def main():
             case.name: replay(case, witness, archive, Path(temp), args.binary.resolve(), args.out)
             for case, witness in witnesses
         }
-    print(json.dumps(results, indent=2))
+    print(text_report(results) if args.format == "text" else json.dumps(results, indent=2))
 
 
 if __name__ == "__main__":
