@@ -2,6 +2,27 @@
 
 Measure compute units in a Solana transaction and follow a charge from a program invocation through its guest call stack to the syscall and Rust source location. The profiler runs release ELFs locally. Programs need no profiling macros or extra logging.
 
+## Run from an Anchor or Pinocchio project
+
+Install the CLI from this checkout with `cargo install --locked --path .`. Run the profiler from your program’s project directory.
+
+```sh
+svm-profiler profile
+```
+
+If your project already has a single profiler fixture directly in `fixtures/` or `tests/fixtures/`, the command finds it and prints the terminal report. To choose a particular transaction, profile it once with `--set-default`.
+
+```sh
+svm-profiler profile tests/fixtures/swap.json --set-default
+svm-profiler profile
+```
+
+The first command profiles the transaction and saves its path in `svm-profiler.json`. Project-local paths are relative to that file, so you can commit it with the fixture. Passing another path without `--set-default` selects it for that run only. The setting stores the fixture path. Keep any ELF and symbol paths needed for bare runs in the fixture itself, relative to that file.
+
+From a member crate, the profiler checks for a named default in that crate and then in its enclosing workspace. If neither has one, it looks for a single fixture in the crate before trying the workspace. When a directory has several eligible fixtures, the CLI lists the choices.
+
+For a new project, [capture a representative transaction](#capture-a-test) and save it as `svm-profiler.fixture.json` in the project root. Cargo tests normally run in their member crate. To use a member’s capture as the workspace default, run `--set-default` from the workspace root. The capture supplies the instruction, accounts and starting state for the measurement. If it embeds the program binary, refresh the capture or use `--program` to measure a different build.
+
 ## Run a profile
 
 Build the CLI from this checkout with Rust and Cargo. The commands below were tested on x86-64 Linux with Rust 1.97.1.
@@ -14,7 +35,7 @@ cargo build --release --locked
 
 The example creates an associated token account and executes a memo. It runs offline once Cargo has downloaded the locked dependencies. It includes a native System Program invocation and several sBPF token invocations. The terminal report shows the execution outcome, the CPI tree and the most expensive functions and call sites. Total CU includes child invocations. Self CU is the work charged to the selected invocation. The offline HTML report lets you inspect source costs, guest functions, framework phases, individual syscalls, accounts, and logs. Use `--format json` for machine-readable results. Output files use new paths so an accidental `-o fixture.json` cannot overwrite an input.
 
-For a program built with Anchor, Pinocchio, or native Rust, pass a fixture containing the transaction and its starting accounts. A fixture can refer to a release ELF by relative path or carry the program as captured on-chain account bytes. The CLI accepts a program ID for each artifact override.
+A fixture for Anchor, Pinocchio or native Rust can refer to a release ELF by relative path or carry the program as captured on-chain account bytes. The CLI accepts a program ID for each artifact override.
 
 ```sh
 ./target/release/svm-profiler profile swap.json \
@@ -51,7 +72,7 @@ A Rust LiteSVM 0.16 test can freeze a transaction immediately before sending it.
 use svm_profiler::fixture::Fixture;
 
 let fixture = Fixture::capture(&svm, &signed_transaction, "swap")?;
-std::fs::write("swap.json", serde_json::to_vec_pretty(&fixture)?)?;
+std::fs::write("svm-profiler.fixture.json", serde_json::to_vec_pretty(&fixture)?)?;
 ```
 
 Use a path dev-dependency on this checkout. `signed_transaction` is a `VersionedTransaction`. Capture expects the pinned runtime's standard feature, stake and fee configuration. It reports unsupported custom runtime settings. The fixture records the submitted message, signatures and account data. Signing keys stay in the test process.
@@ -64,7 +85,7 @@ import * as kit from '@solana/kit';
 import { captureLiteSvmCandidate } from './adapters/litesvm.mjs';
 
 const fixture = captureLiteSvmCandidate(svm, signedTransaction, 'swap', kit);
-writeFileSync('swap.json', JSON.stringify(fixture));
+writeFileSync('svm-profiler.fixture.json', JSON.stringify(fixture));
 ```
 
 The adapter records the exact transaction status, CU, logs and return data. Successful Node simulations also supply changed accounts. Failed Node simulations omit post-accounts, and the report marks that observation unavailable. A subsequent `profile` reports differences and returns exit code 2 if any recorded observation differs. The Node SDK omits rent epochs and some bank settings. Their assumed values are documented in the fixture. Rust capture supports v0 address lookups.

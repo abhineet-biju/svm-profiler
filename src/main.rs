@@ -12,6 +12,7 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
 use solana_address::Address;
 use svm_profiler::{archive, diff, fixture::Fixture, profile, runner};
 
+mod project;
 mod terminal;
 mod text;
 use text::{display, display_diff};
@@ -30,7 +31,11 @@ struct Cli {
 enum Command {
     /// Execute a frozen transaction and report its reconciled compute costs.
     Profile {
-        fixture: PathBuf,
+        /// Transaction fixture. Omit to use the project's default.
+        fixture: Option<PathBuf>,
+        /// Save the supplied fixture as the project default after profiling it.
+        #[arg(long, requires = "fixture")]
+        set_default: bool,
         /// Explore the CPI tree, functions, syscalls and logs in a terminal.
         #[arg(long, conflicts_with_all = ["html", "frame", "logs", "output", "format", "top"])]
         tui: bool,
@@ -202,7 +207,8 @@ fn main() -> ExitCode {
 fn execute(command: Command) -> Result<ExitCode> {
     match command {
         Command::Profile {
-            fixture: path,
+            fixture: supplied,
+            set_default,
             html,
             tui,
             frame,
@@ -221,6 +227,14 @@ fn execute(command: Command) -> Result<ExitCode> {
                     "--tui requires terminal input and output. Use the default text report in a pipe."
                 );
             }
+            let path = match supplied {
+                Some(path) => path,
+                None => {
+                    let path = project::resolve(&std::env::current_dir()?)?;
+                    eprintln!("Profiling {}", text::safe_line(&path.to_string_lossy()));
+                    path
+                }
+            };
             let mut fixture = Fixture::load(&path)?;
             let mut used = BTreeSet::new();
             apply(
@@ -258,6 +272,13 @@ fn execute(command: Command) -> Result<ExitCode> {
             let differs = p
                 .node_observation
                 .is_some_and(|o| !o.differences.is_empty());
+            if set_default && !differs {
+                let config = project::set_default(&std::env::current_dir()?, &path)?;
+                eprintln!(
+                    "Saved default in {}",
+                    text::safe_line(&config.to_string_lossy())
+                );
+            }
             Ok(if differs {
                 ExitCode::from(2)
             } else {
