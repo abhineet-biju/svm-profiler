@@ -108,15 +108,7 @@ const fmt = new Intl.NumberFormat("en-US");
 const num = v => v == null ? "—" : fmt.format(v);
 const none = v => v == null ? "Unknown" : v;
 const short = s => s.length > 19 ? s.slice(0,9) + "…" + s.slice(-5) : s;
-const names = new Map([
-    ["11111111111111111111111111111111","System"],
-    ["ComputeBudget111111111111111111111111111111","Compute Budget"],
-    ["ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL","Associated Token"],
-    ["TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA","Token"],
-    ["TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb","Token-2022"],
-    ["MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr","Memo"],
-    ["Memo1UhkJRfHyvLMcVucJwxXeuD728EqVDDwQDxFMNo","Memo v1"]
-]);
+const names = new Map({{PROGRAM_NAMES}});
 const make = (tag, text, cls) => {
     const node = document.createElement(tag);
     if (text != null) node.textContent = text;

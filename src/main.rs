@@ -1,7 +1,7 @@
 use std::{
     collections::BTreeSet,
     fs,
-    io::{self, Write as _},
+    io::{self, IsTerminal as _, Write as _},
     path::{Path, PathBuf},
     process::ExitCode,
     str::FromStr,
@@ -12,6 +12,7 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
 use solana_address::Address;
 use svm_profiler::{archive, diff, fixture::Fixture, profile, runner};
 
+mod terminal;
 mod text;
 use text::{display, display_diff};
 
@@ -30,6 +31,15 @@ enum Command {
     /// Execute a frozen transaction and report its reconciled compute costs.
     Profile {
         fixture: PathBuf,
+        /// Explore the CPI tree, functions, syscalls and logs in a terminal.
+        #[arg(long, conflicts_with_all = ["html", "frame", "logs", "output", "format", "top"])]
+        tui: bool,
+        /// Show details and hot spots for one recorded invocation ID.
+        #[arg(long, value_name = "ID", conflicts_with = "html")]
+        frame: Option<usize>,
+        /// Include the full transaction log in the text report.
+        #[arg(long, conflicts_with = "html")]
+        logs: bool,
         /// Write an interactive, self-contained HTML report.
         #[arg(long, value_name = "FILE", conflicts_with_all = ["output","format","top"])]
         html: Option<PathBuf>,
@@ -194,10 +204,23 @@ fn execute(command: Command) -> Result<ExitCode> {
         Command::Profile {
             fixture: path,
             html,
+            tui,
+            frame,
+            logs,
             source_root,
             artifacts,
             output,
         } => {
+            ensure!(
+                !(matches!(output.format, Format::Json) && (logs || frame.is_some())),
+                "--frame and --logs require text output"
+            );
+            if tui {
+                ensure!(
+                    io::stdin().is_terminal() && io::stdout().is_terminal(),
+                    "--tui requires terminal input and output. Use the default text report in a pipe."
+                );
+            }
             let mut fixture = Fixture::load(&path)?;
             let mut used = BTreeSet::new();
             apply(
@@ -220,8 +243,17 @@ fn execute(command: Command) -> Result<ExitCode> {
             }
             if let Some(path) = html {
                 write_output(Some(&path), svm_profiler::view::html(&p)?.as_bytes())?;
+            } else if tui {
+                terminal::explore(&p)?;
             } else {
-                output.write(&p, || display(&p, output.top))?;
+                output.write(&p, || {
+                    let width = if output.output.is_none() && io::stdout().is_terminal() {
+                        crossterm::terminal::size().map_or(80, |(cols, _)| usize::from(cols))
+                    } else {
+                        80
+                    };
+                    display(&p, output.top, frame, logs, width)
+                })?;
             }
             let differs = p
                 .node_observation
@@ -408,10 +440,11 @@ fn write_output(path: Option<&Path>, bytes: &[u8]) -> Result<()> {
         temp.persist_noclobber(path)
             .with_context(|| format!("create {}", path.display()))?;
     } else {
-        io::stdout()
-            .lock()
-            .write_all(bytes)
-            .context("write report")?;
+        if let Err(error) = io::stdout().lock().write_all(bytes)
+            && error.kind() != io::ErrorKind::BrokenPipe
+        {
+            return Err(error).context("write report");
+        }
     }
     Ok(())
 }

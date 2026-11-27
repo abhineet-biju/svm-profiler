@@ -3,7 +3,7 @@
 @@ -11 +11 @@
 - "gimli",
 + "gimli 0.32.3",
-@@ -1467,0 +1468,9 @@
+@@ -1502,0 +1503,9 @@
 + "stable_deref_trait",
 +]
 +
@@ -13,7 +13,7 @@
 +source = "registry+https://github.com/rust-lang/crates.io-index"
 +checksum = "1033caf0b349c518623b5396bfb2cf0bddf44f0306d543a250e5743297aafd10"
 +dependencies = [
-@@ -2043,0 +2053,9 @@
+@@ -2096,0 +2106,9 @@
 +name = "object"
 +version = "0.40.0"
 +source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -23,7 +23,7 @@
 +]
 +
 +[[package]]
-@@ -2173,0 +2192,30 @@
+@@ -2226,0 +2245,30 @@
 +]
 +
 +[[package]]
@@ -54,16 +54,16 @@
 + "serde_json",
 + "sha2 0.11.1",
 + "thiserror 2.0.21",
-@@ -4192 +4240 @@
+@@ -4277 +4325 @@
 - "gimli",
 + "gimli 0.32.3",
-@@ -4195 +4243 @@
+@@ -4280 +4328 @@
 - "object",
 + "object 0.37.3",
-@@ -4201,2 +4248,0 @@
+@@ -4286,2 +4333,0 @@
 - "solana-address-lookup-table-interface",
 - "solana-bpf-loader-program",
-@@ -4205 +4250,0 @@
+@@ -4290 +4335,0 @@
 - "solana-keypair",
-@@ -4213 +4257,0 @@
+@@ -4298 +4342,0 @@
 - "solana-signer",

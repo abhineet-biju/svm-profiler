@@ -12,6 +12,7 @@ base64 = "0.22"
 bs58 = "0.5"
 clap = { version = "4", features = ["derive"] }
 crc32fast = "1"
+crossterm = { version = "0.29", default-features = false, features = ["events", "windows"] }
 gimli = { version = "0.32", default-features = false, features = ["read", "std", "endian-reader"] }
 hex = "0.4"
 litesvm = { version = "=0.16.0", features = ["register-tracing", "precompiles", "serde", "persistence-internal"] }
@@ -34,6 +35,7 @@ solana-transaction = "~4.1.6"
 solana-transaction-error = "~3.3.2"
 spl-generic-token = "=2.0.1"
 tempfile = "3"
+unicode-width = "0.2"
 wincode = "0.5.5"
 
 [dev-dependencies]

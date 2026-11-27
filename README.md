@@ -12,7 +12,7 @@ cargo build --release --locked
 ./target/release/svm-profiler profile fixtures/create-ata.json --html create-ata.html
 ```
 
-The example creates an associated token account and executes a memo. It runs offline once Cargo has downloaded the locked dependencies. It includes a native System Program invocation and several sBPF token invocations. The text report shows each invocation's inclusive and exclusive CU. The offline HTML report lets you inspect source costs, guest functions, framework phases, individual syscalls, accounts, and logs. Use `--format json` for machine-readable results. Output files use new paths so an accidental `-o fixture.json` cannot overwrite an input.
+The example creates an associated token account and executes a memo. It runs offline once Cargo has downloaded the locked dependencies. It includes a native System Program invocation and several sBPF token invocations. The terminal report shows the execution outcome, the CPI tree and the most expensive functions and call sites. Total CU includes child invocations. Self CU is the work charged to the selected invocation. The offline HTML report lets you inspect source costs, guest functions, framework phases, individual syscalls, accounts, and logs. Use `--format json` for machine-readable results. Output files use new paths so an accidental `-o fixture.json` cannot overwrite an input.
 
 For a program built with Anchor, Pinocchio, or native Rust, pass a fixture containing the transaction and its starting accounts. A fixture can refer to a release ELF by relative path or carry the program as captured on-chain account bytes. The CLI accepts a program ID for each artifact override.
 
@@ -24,6 +24,24 @@ For a program built with Anchor, Pinocchio, or native Rust, pass a fixture conta
 ```
 
 Keep the unstripped linker output from the same build as the deployable ELF. For source lines, build with release debuginfo enabled, for example `CARGO_PROFILE_RELEASE_DEBUG=2 CARGO_PROFILE_RELEASE_STRIP=none cargo build-sbf --debug`. Check the unstripped artifact for `.debug_line`. A name-only symbol table can recover function names. A separated debug file requires a matching build ID or GNU debuglink when its code bytes are absent. The optional source root supplies working-tree text for display. The meter always runs the specified executable.
+
+## Terminal reports
+
+Run `profile` for a plain-text report that you can scroll, pipe or save. Use `--top 0` for the CPI tree without the rankings. Add `--tui` to explore the same execution interactively.
+
+```sh
+./target/release/svm-profiler profile fixtures/create-ata.json --tui
+./target/release/svm-profiler profile fixtures/create-ata.json --frame 0 --top 5
+./target/release/svm-profiler profile fixtures/create-ata.json --logs -o report.txt
+```
+
+In the interactive tree, use **↑ / ↓** or **j / k** to select an invocation. The explorer starts on the failed invocation when one is recorded. **Enter** opens its functions. **Tab** cycles through views, or press **1** for the tree, **2** for functions, **3** for syscalls, **4** for transaction logs and **5** for source sites. **[ / ]** changes the selected invocation, **h / l** pans long lines, and **q** exits. Stripped programs show guest entry PCs and call-site PCs. Matching symbols add function names and source lines.
+
+In plain text, `--frame ID` uses the bracketed ID printed in the tree. `--logs` prints the full transaction log even when one frame is selected. The mainnet replay command prints landed and replayed CU side by side for all five transactions.
+
+```sh
+python3 -B fixtures/mainnet/replay.py --format text
+```
 
 ## Capture a test
 

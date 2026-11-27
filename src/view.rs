@@ -1,6 +1,73 @@
-//! Self-contained browser view of a profile.
+//! Profile display labels and self-contained HTML reports.
 
 use crate::profile::Profile;
+
+const PROGRAM_NAMES: &[(&str, &str)] = &[
+    ("11111111111111111111111111111111", "System"),
+    (
+        "ComputeBudget111111111111111111111111111111",
+        "Compute Budget",
+    ),
+    (
+        "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+        "Associated Token",
+    ),
+    ("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", "Token"),
+    ("TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb", "Token-2022"),
+    ("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr", "Memo"),
+    ("Memo1UhkJRfHyvLMcVucJwxXeuD728EqVDDwQDxFMNo", "Memo v1"),
+    ("JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4", "Jupiter v6"),
+    (
+        "CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK",
+        "Raydium CLMM",
+    ),
+    (
+        "CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C",
+        "Raydium CPMM",
+    ),
+    (
+        "whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc",
+        "Orca Whirlpool",
+    ),
+    ("T1TANpTeScyeqVzzgNViGDNrkQ6qHz9KrSBS4aNXvGT", "Titan"),
+    (
+        "SySTEM1eSU2p4BGQfQpimFEWWSC1XDFeun3Nqzz3rT7",
+        "Light System",
+    ),
+    (
+        "compr6CUsB5m2jS4Y3831ztGSTnDpnKJTKS95d64XVq",
+        "Light Account Compression",
+    ),
+    (
+        "BGUMAp9Gq7iTEuizy4pqaxsTyUCBK68MDfK752saRPUY",
+        "Metaplex Bubblegum",
+    ),
+    (
+        "mcmt6YrQEMKw8Mw43FmpRLmf7BqRnFMKmAcbxE3xkAW",
+        "Metaplex Compression",
+    ),
+    (
+        "mnoopTCrg4p8ry25e4bcWA9XZjbNjMTfgYVGGEdRsf3",
+        "Metaplex Noop",
+    ),
+    (
+        "cpamdpZCGKUy5JxQXB4dcpGPiikHawvSWAd6mEn1sGG",
+        "Meteora DAMM v2",
+    ),
+    ("SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf", "Squads v4"),
+    (
+        "De1egAFMkMWZSN5rYXRj9CAdheBamobVNubTsi9avR44",
+        "Subscriptions",
+    ),
+];
+
+/// Display label for a recognized program address in the terminal and HTML reports.
+pub fn program_name(address: &str) -> Option<&'static str> {
+    PROGRAM_NAMES
+        .iter()
+        .find(|(id, _)| *id == address)
+        .map(|(_, name)| *name)
+}
 
 /// Render an offline HTML report with the profile data embedded in the file.
 pub fn html(profile: &Profile) -> anyhow::Result<String> {
@@ -10,7 +77,13 @@ pub fn html(profile: &Profile) -> anyhow::Result<String> {
         .replace('<', "\\u003c")
         .replace('>', "\\u003e")
         .replace('&', "\\u0026");
-    Ok(include_str!("view.html").replacen("{{PROFILE_JSON}}", &data, 1))
+    Ok(include_str!("view.html")
+        .replacen(
+            "{{PROGRAM_NAMES}}",
+            &serde_json::to_string(PROGRAM_NAMES)?,
+            1,
+        )
+        .replacen("{{PROFILE_JSON}}", &data, 1))
 }
 
 #[cfg(test)]
