@@ -56,3 +56,42 @@ fn associated_account_creation_and_rollback_use_the_same_meter_as_the_reference(
     assert_eq!(rolled_back.metadata.fee, run.metadata.fee);
     Ok(())
 }
+
+#[test]
+fn failed_cpi_keeps_its_caller_and_its_own_heap_charge_separate() -> Result<()> {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    use svm_profiler::{fixture::FixtureInstruction, profile};
+
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures");
+    let mut fixture = Fixture::load(&dir.join("create-ata.json"))?;
+    fixture.accounts[0].lamports = 900_000;
+    fixture.instructions.insert(
+        0,
+        FixtureInstruction {
+            program_id: solana_sdk_ids::compute_budget::ID,
+            accounts: Vec::new(),
+            data: STANDARD.encode([1, 0, 0, 1, 0]),
+        },
+    );
+    let report = profile::profile(&fixture, &dir)?;
+    assert_eq!(report.outcome.failed_instruction, Some(1));
+    let ata = &report.frames[1];
+    let native = report.frames.last().expect("System Program was invoked");
+    assert_eq!(
+        native.program,
+        solana_sdk_ids::system_program::ID.to_string()
+    );
+    assert_eq!(report.outcome.failure_path, [ata.index, native.index]);
+    let terminal = ata
+        .failure
+        .as_ref()
+        .and_then(|f| f.terminal_syscall)
+        .expect("failed CPI");
+    let call = &ata.syscalls[terminal].charge;
+    assert_eq!(call.child_frames, [native.index]);
+    assert!(call.error.is_some());
+    assert_eq!(ata.heap_cu, Some(8));
+    assert_eq!(native.heap_cu, None);
+    assert_eq!(report.unattributed_cu, 0);
+    Ok(())
+}

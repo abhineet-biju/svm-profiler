@@ -4171,7 +4171,7 @@ checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 
 [[package]]
 name = "svm-profiler"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "addr2line",
  "anyhow",
@@ -4191,6 +4191,7 @@ dependencies = [
  "solana-address-lookup-table-interface",
  "solana-clock",
  "solana-instruction",
+ "solana-keypair",
  "solana-loader-v3-interface 8.0.1",
  "solana-loader-v4-interface",
  "solana-message",
@@ -4198,6 +4199,7 @@ dependencies = [
  "solana-sbpf",
  "solana-sdk-ids",
  "solana-signature",
+ "solana-signer",
  "solana-transaction",
  "solana-transaction-error",
  "tempfile",

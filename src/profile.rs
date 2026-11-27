@@ -49,11 +49,17 @@ pub struct ObservationCheck {
     pub sdk: String,
     pub limitations: Vec<String>,
     pub differences: Vec<&'static str>,
+    pub post_accounts_recorded: bool,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
 pub struct Outcome {
     pub error: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub failed_instruction: Option<usize>,
+    /// Invocation IDs linked by terminal, failed CPI calls, starting at the top-level instruction.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub failure_path: Vec<usize>,
     pub fee: u64,
     pub return_program: String,
     pub return_data_base64: String,
@@ -69,17 +75,32 @@ pub struct Invocation {
     pub program: String,
     pub instruction_hex: String,
     pub succeeded: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub failure: Option<InvocationFailure>,
     pub last_pc: Option<u64>,
+    pub entry_remaining_cu: Option<u64>,
     pub inclusive_cu: Option<u64>,
     pub exclusive_cu: Option<u64>,
     pub guest_cu: u64,
     pub syscall_cu: u64,
     /// Includes native execution, loader charges and budget depleted on VM faults.
     pub runtime_cu: Option<u64>,
+    /// Part of runtime_cu. A guest PC confirms that Agave provisioned the VM heap.
+    pub heap_cu: Option<u64>,
     pub phases: crate::phases::PhaseSummary,
     pub sites: Vec<Site>,
     pub syscalls: Vec<Call>,
     pub stacks: Vec<Caller>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct InvocationFailure {
+    pub error: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub guest_return_status: Option<u64>,
+    /// Index in this invocation's syscalls, when the guest stopped at a failed call.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub terminal_syscall: Option<usize>,
 }
 
 #[derive(Debug, Serialize)]
@@ -131,6 +152,7 @@ pub fn profile(fixture: &Fixture, directory: &Path) -> Result<Profile> {
             sdk: capture.sdk.clone(),
             limitations: capture.limitations.clone(),
             differences: capture.differences(&run),
+            post_accounts_recorded: capture.post_accounts_recorded(),
         });
     let mut profile = from_run(&fixture.name, run, &symbols)?;
     profile.node_observation = node_observation;
@@ -224,6 +246,13 @@ pub fn from_run(name: &str, run: Run, sidecars: &BTreeMap<String, Vec<u8>>) -> R
     let unattributed_cu = total
         .checked_sub(accounted)
         .with_context(|| format!("assigned {accounted} CU but transaction consumed {total}"))?;
+    let failed_instruction = match run.transaction_error {
+        Some(solana_transaction_error::TransactionError::InstructionError(index, _)) => {
+            Some(usize::from(index))
+        }
+        _ => None,
+    };
+    let failure_path = failure_path(&frames, failed_instruction);
     Ok(Profile {
         version: 1,
         archive: None,
@@ -250,6 +279,8 @@ pub fn from_run(name: &str, run: Run, sidecars: &BTreeMap<String, Vec<u8>>) -> R
             .sum(),
         outcome: Outcome {
             error: run.error,
+            failed_instruction,
+            failure_path,
             fee: meta.fee,
             return_program: meta.return_data.program_id.to_string(),
             return_data_base64: STANDARD.encode(&meta.return_data.data),
@@ -259,6 +290,25 @@ pub fn from_run(name: &str, run: Run, sidecars: &BTreeMap<String, Vec<u8>>) -> R
         frames,
         logs: meta.logs,
     })
+}
+
+fn failure_path(frames: &[Invocation], root: Option<usize>) -> Vec<usize> {
+    let mut path = Vec::new();
+    let mut next = root.and_then(|id| frames.iter().find(|f| f.index == id && f.parent.is_none()));
+    while let Some(frame) = next {
+        let Some(failure) = &frame.failure else { break };
+        path.push(frame.index);
+        next = failure
+            .terminal_syscall
+            .and_then(|i| frame.syscalls.get(i))
+            .and_then(|call| call.charge.child_frames.last())
+            .and_then(|child| {
+                frames
+                    .iter()
+                    .find(|f| f.index == *child && f.parent == Some(frame.index))
+            });
+    }
+    path
 }
 
 fn settled_steps(frame: &Frame, calls: &[SyscallCharge], succeeded: bool) -> Result<Vec<bool>> {
@@ -346,6 +396,16 @@ fn attribute(
     let runtime_cu = own.map(|cu| cu.checked_sub(guest_cu + syscall_cu)
         .with_context(|| format!("guest ({guest_cu}) and syscall ({syscall_cu}) charges exceed {cu} CU in frame {}", frame.index)))
         .transpose()?;
+    let heap_cu = meter
+        .filter(|_| !frame.pcs.is_empty())
+        .map(|m| m.guest_heap_cost);
+    if let (Some(heap), Some(runtime)) = (heap_cu, runtime_cu) {
+        ensure!(
+            heap <= runtime,
+            "heap charge {heap} exceeds the {runtime} runtime CU in frame {}",
+            frame.index
+        );
+    }
     let mut sites = BTreeMap::<(u32, Vec<SourceFrame>), Vec<(u64, PcCost)>>::new();
     let mut resolved = BTreeMap::new();
     for ((stack, pc), cost) in pcs {
@@ -369,6 +429,20 @@ fn attribute(
         })
         .collect();
     let phases = crate::phases::summarize(&stacks, &mut sites, syscall_cu, runtime_cu)?;
+    let failure = meter.filter(|m| !m.succeeded).map(|m| InvocationFailure {
+        error: m
+            .instruction_error
+            .as_ref()
+            .map(ToString::to_string)
+            .or_else(|| m.vm_error.clone())
+            .unwrap_or_else(|| "program execution failed".into()),
+        guest_return_status: frame.returned_status.filter(|_| m.completed_guest(&frame)),
+        terminal_syscall: frame.pcs.len().checked_sub(1).and_then(|last| {
+            syscalls.iter().rposition(|call| {
+                call.charge.trace_index == Some(last) && call.charge.error.is_some()
+            })
+        }),
+    });
     Ok(Invocation {
         phases,
         index: frame.index,
@@ -377,12 +451,15 @@ fn attribute(
         program: frame.program_id,
         instruction_hex: hex::encode(frame.instruction_data),
         succeeded: meter.map(|m| m.succeeded),
+        failure,
         last_pc: frame.pcs.last().copied(),
+        entry_remaining_cu: meter.map(|m| m.entry_remaining_cu),
         inclusive_cu: meter.map(|m| m.inclusive_cu),
         exclusive_cu: own,
         guest_cu,
         syscall_cu,
         runtime_cu,
+        heap_cu,
         sites,
         syscalls,
         stacks,

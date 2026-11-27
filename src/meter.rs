@@ -29,13 +29,19 @@ pub struct InvocationCharge {
     pub frame_index: usize,
     pub parent_index: Option<usize>,
     pub program_id: String,
+    pub entry_remaining_cu: u64,
     pub inclusive_cu: u64,
+    /// Agave's heap setup charge if this dispatch enters the guest VM.
+    #[serde(default)]
+    pub guest_heap_cost: u64,
     /// Whether the builtin dispatcher returned success for this invocation.
     pub succeeded: bool,
     /// Typed error returned by the native loader, when present. The guest's
     /// final EXIT and r0 disambiguate an ordinary program error from a VM trap.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub instruction_error: Option<solana_instruction::error::InstructionError>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vm_error: Option<String>,
 }
 
 impl InvocationCharge {
@@ -63,6 +69,8 @@ pub struct SyscallCharge {
     pub child_frames: Vec<usize>,
     /// Includes only work performed on this side of the CPI boundary.
     pub exclusive_cu: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
     /// Bump attempts of a successful PDA search, derived from its measured debit
     /// and this runtime's per-attempt charge.
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -213,6 +221,10 @@ fn observe_builtin(mut address: VmAddress, a: u64, b: u64, c: u64, d: u64, e: u6
                     .expect("every wrapped builtin has an original function in this capture")
             });
             let before = context.get_remaining();
+            let guest_heap_cost = solana_program_runtime::vm::calculate_heap_cost(
+                context.get_compute_budget().heap_size,
+                context.get_execution_cost().heap_cost,
+            );
             forward(vm, original, [a, b, c, d, e]);
             let succeeded = vm.program_result.is_ok();
             let instruction_error = match &vm.program_result {
@@ -223,6 +235,12 @@ fn observe_builtin(mut address: VmAddress, a: u64, b: u64, c: u64, d: u64, e: u6
                     .cloned(),
                 _ => None,
             };
+            let vm_error = match &vm.program_result {
+                solana_sbpf::error::ProgramResult::Err(e) if instruction_error.is_none() => {
+                    Some(e.to_string())
+                }
+                _ => None,
+            };
             let inclusive_cu = before - vm.context().get_remaining();
             CAPTURE.with_borrow_mut(|capture| {
                 if let Some(capture) = capture {
@@ -230,9 +248,12 @@ fn observe_builtin(mut address: VmAddress, a: u64, b: u64, c: u64, d: u64, e: u6
                         frame_index,
                         parent_index,
                         program_id: program.to_string(),
+                        entry_remaining_cu: before,
                         inclusive_cu,
+                        guest_heap_cost,
                         succeeded,
                         instruction_error,
+                        vm_error,
                     });
                 }
             });
@@ -271,6 +292,10 @@ fn observe_syscall(
             forward(vm, original, args);
             let found_pda = name == "sol_try_find_program_address"
                 && matches!(vm.program_result, solana_sbpf::error::ProgramResult::Ok(0));
+            let error = match &vm.program_result {
+                solana_sbpf::error::ProgramResult::Err(e) => Some(e.to_string()),
+                _ => None,
+            };
             let ctx = vm.context();
             let inclusive_cu = before - ctx.get_remaining();
             let attempt_cost = ctx.get_execution_cost().create_program_address_units;
@@ -309,6 +334,7 @@ fn observe_syscall(
                         guest_batch_cu,
                         inclusive_cu,
                         exclusive_cu,
+                        error,
                         pda_attempts,
                         child_frames,
                     });

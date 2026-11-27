@@ -16,9 +16,19 @@ pub(super) fn display(p: &Profile, top: usize) -> Result<String> {
     )?;
     writeln!(
         out,
-        "{}   slot {}   stock execution matched\n",
+        "{}   slot {}   matched uninstrumented LiteSVM\n",
         p.runtime, p.slot
     )?;
+    if !p.outcome.failure_path.is_empty() {
+        let path = p
+            .outcome
+            .failure_path
+            .iter()
+            .map(|i| format!("[{i}]"))
+            .collect::<Vec<_>>()
+            .join(" → ");
+        writeln!(out, "Failed invocation path {path}\n")?;
+    }
     writeln!(
         out,
         "{:>8} {:>8} {:>8} {:>8} {:>8}  Invocation",
@@ -39,6 +49,29 @@ pub(super) fn display(p: &Profile, top: usize) -> Result<String> {
                 f.index,
                 f.program
             )?;
+            if let Some(failure) = &f.failure {
+                write!(out, "  [{}] {}", f.index, failure.error)?;
+                if let Some(index) = failure.terminal_syscall {
+                    let call = &f.syscalls[index].charge;
+                    write!(out, " at {}", call.name)?;
+                    if let Some(pc) = call.pc {
+                        write!(out, " (PC {pc})")?;
+                    }
+                } else if let Some(status) = failure.guest_return_status {
+                    write!(out, " (guest return {status:#x})")?;
+                }
+                if let (Some(before), Some(cost)) = (f.entry_remaining_cu, f.inclusive_cu) {
+                    write!(out, ", remaining budget {before} → {} CU", before - cost)?;
+                }
+                writeln!(out)?;
+            }
+            if let Some(cost) = f.heap_cu.filter(|cost| *cost > 0) {
+                writeln!(
+                    out,
+                    "  [{}] runtime includes {cost} CU for VM heap setup",
+                    f.index
+                )?;
+            }
             show(out, p, Some(f.index))?;
         }
         Ok(())
@@ -130,7 +163,13 @@ pub(super) fn display(p: &Profile, top: usize) -> Result<String> {
         p.outcome.accounts.len()
     )?;
     if let Some(check) = &p.node_observation {
-        if check.differences.is_empty() {
+        if check.differences.is_empty() && !check.post_accounts_recorded {
+            writeln!(
+                out,
+                "Matched {} failure status, CU, logs and return data. Source post-accounts unavailable.",
+                check.sdk
+            )?;
+        } else if check.differences.is_empty() {
             writeln!(
                 out,
                 "Matched {} capture: status, CU, logs, return data and visible account changes",

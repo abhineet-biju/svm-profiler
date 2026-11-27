@@ -152,7 +152,8 @@ impl Fixture {
             self.version
         );
         ensure!(!self.name.trim().is_empty(), "fixture name is empty");
-        if self.node_capture.is_some() {
+        if let Some(capture) = &self.node_capture {
+            capture.validate()?;
             ensure!(
                 self.archive.is_none() && self.transaction.is_some() && self.checks.is_none(),
                 "Node candidates require a signed wire transaction in the default replay configuration"

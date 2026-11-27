@@ -1,4 +1,4 @@
-// Capture a successful signed @solana/kit transaction before sendTransaction.
+// Capture a signed @solana/kit transaction before sendTransaction.
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
@@ -18,6 +18,37 @@ function visible(account) {
         executable: account.executable,
         data_sha256: createHash('sha256').update(account.data).digest('hex'),
     };
+}
+
+function transactionError(sim) {
+    const error = sim.err();
+    if (typeof error === 'number') {
+        // The 1.4.1 native wrapper exposes fieldless enums as numbers. Its Debug
+        // prefix contains the upstream variant name, ahead of any program logs.
+        const match = /^FailedTransactionMetadata\(FailedTransactionMetadata \{ err: ([A-Za-z][A-Za-z0-9]*), meta: TransactionMetadata \{/.exec(sim.toString());
+        if (match) return match[1];
+    } else {
+        switch (error.constructor.name) {
+            case 'TransactionErrorInstructionError': {
+                const inner = error.err();
+                if (inner?.constructor.name === 'InstructionErrorCustom') {
+                    return { InstructionError: [error.index, { Custom: inner.code }] };
+                }
+                if (typeof inner === 'number') {
+                    const match = /^TransactionErrorInstructionError \{ index: (\d+), error: ([A-Za-z][A-Za-z0-9]*) \}$/.exec(error.toString());
+                    if (match && Number(match[1]) === error.index) return { InstructionError: [error.index, match[2]] };
+                }
+                break;
+            }
+            case 'TransactionErrorDuplicateInstruction':
+                return { DuplicateInstruction: error.index };
+            case 'TransactionErrorInsufficientFundsForRent':
+                return { InsufficientFundsForRent: { account_index: error.accountIndex } };
+            case 'TransactionErrorProgramExecutionTemporarilyRestricted':
+                return { ProgramExecutionTemporarilyRestricted: { account_index: error.accountIndex } };
+        }
+    }
+    throw new Error('Unrecognized transaction error from litesvm@1.4.1');
 }
 
 /**
@@ -40,7 +71,8 @@ export function captureLiteSvmCandidate(svm, transaction, name, kit) {
         throw new Error('Node capture supports legacy/v0 transactions with static addresses; Rust capture also supports lookup tables');
     }
     const sim = svm.simulateTransaction(transaction);
-    if (typeof sim.postAccounts !== 'function') throw new Error('Node capture requires a successful source simulation');
+    const failed = sim instanceof require('litesvm').FailedTransactionMetadata;
+    const error = failed ? transactionError(sim) : null;
     const meta = sim.meta();
     const decodeAddress = kit.getAddressDecoder();
     const accounts = new Map();
@@ -66,8 +98,8 @@ export function captureLiteSvmCandidate(svm, transaction, name, kit) {
     for (const address of message.staticAccounts) collect(svm.getAccount(address));
     for (const account of svm.getProgramAccounts(SYSVAR)) collect(account);
 
-    const changes = [];
-    for (const account of sim.postAccounts()) {
+    const changes = failed ? null : [];
+    for (const account of failed ? [] : sim.postAccounts()) {
         const before = visible(svm.getAccount(account.address));
         const after = visible(account);
         if (JSON.stringify(before) !== JSON.stringify(after)) changes.push({ address: account.address, before, after });
@@ -82,8 +114,9 @@ export function captureLiteSvmCandidate(svm, transaction, name, kit) {
                 'Public Node accounts omit rent_epoch. Imported account rent epochs are set to zero.',
                 'Feature activations, fee settings, stake weights and native builtins use the Rust runtime preset. The Node wrapper does not expose all of them.',
                 'The signed wire message is checked. Recent-blockhash age is not checked on replay.',
+                ...(failed ? ['The Node simulator does not return post-accounts for failed transactions.'] : []),
             ],
-            compute_units: integer(meta.computeUnitsConsumed()), logs: meta.logs(),
+            error, compute_units: integer(meta.computeUnitsConsumed()), logs: meta.logs(),
             return_program: decodeAddress.decode(returned.programId()),
             return_data_base64: base64(returned.data()), accounts: changes,
         },
