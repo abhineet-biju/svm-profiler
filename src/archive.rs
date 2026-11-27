@@ -4,7 +4,10 @@
 //! slot in the response context; the historical position lives in the request.
 //! See <https://www.helius.dev/docs/rpc/historical-accounts>.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::Path,
+};
 
 use anyhow::{Context, Result, ensure};
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -12,7 +15,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use solana_address::Address;
 use solana_clock::Clock;
-use solana_sdk_ids::{bpf_loader_upgradeable, system_program, sysvar};
+use solana_sdk_ids::{
+    bpf_loader, bpf_loader_deprecated, bpf_loader_upgradeable, native_loader, system_program,
+    sysvar,
+};
 use solana_transaction::versioned::VersionedTransaction;
 
 use crate::{
@@ -76,7 +82,8 @@ fn rpc_result(response: &Value) -> Result<&Value> {
         .context("missing RPC result")
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ImportProvenance {
     pub slot: u64,
     pub transaction_index: usize,
@@ -89,12 +96,6 @@ pub struct ImportProvenance {
     pub clock_source: String,
     pub missing_sysvars: Vec<String>,
     pub runtime_limitations: Vec<String>,
-}
-
-#[derive(Debug, Serialize)]
-pub struct ArchiveImport {
-    pub fixture: Fixture,
-    pub provenance: ImportProvenance,
 }
 
 #[derive(Deserialize)]
@@ -334,7 +335,7 @@ fn historical_account(
 }
 
 /// Convert saved transaction-boundary account reads into a local replay candidate.
-pub fn import_helius(capture_bytes: &[u8], receipt_bytes: &[u8]) -> Result<ArchiveImport> {
+pub fn import_helius(capture_bytes: &[u8], receipt_bytes: &[u8]) -> Result<Fixture> {
     let capture: Capture =
         serde_json::from_slice(capture_bytes).context("invalid Helius capture")?;
     let (receipt, tx) = Receipt::parse(receipt_bytes)?;
@@ -352,9 +353,44 @@ pub fn import_helius(capture_bytes: &[u8], receipt_bytes: &[u8]) -> Result<Archi
     let mut absent = Vec::new();
     let mut programdata = BTreeSet::new();
     let mut clock_from_account = false;
+    let mut simulator = litesvm::LiteSVM::new_debuggable(false);
     for pair in &capture.accounts {
         let (account, missing, bytes) = historical_account(pair, boundary)?;
         let address = account.address;
+        let preset = simulator.get_account(&address);
+        if let Some(existing) = &preset {
+            // set_account drops zero-lamport storage, but an independently
+            // maintained builtin/program or sysvar cache can still see the old entry.
+            ensure!(
+                !existing.executable || account.executable,
+                "capture would shadow a cached executable at {address}"
+            );
+            ensure!(
+                !missing || existing.owner != sysvar::ID,
+                "capture would shadow a cached sysvar at {address}"
+            );
+        }
+        if account.executable {
+            if account.owner == native_loader::ID {
+                ensure!(
+                    preset.is_some_and(
+                        |existing| existing.executable && existing.owner == native_loader::ID
+                    ),
+                    "historical native builtin {address} is absent from the local runtime"
+                );
+            } else {
+                ensure!(
+                    [
+                        bpf_loader::ID,
+                        bpf_loader_deprecated::ID,
+                        bpf_loader_upgradeable::ID
+                    ]
+                    .contains(&account.owner),
+                    "historical executable {address} uses an unsupported loader {}",
+                    account.owner
+                );
+            }
+        }
         if missing {
             absent.push(address.to_string());
         }
@@ -397,6 +433,10 @@ pub fn import_helius(capture_bytes: &[u8], receipt_bytes: &[u8]) -> Result<Archi
         ensure!(
             bytes.len() >= 49 && bytes[..4] == [3, 0, 0, 0] && bytes[45..].starts_with(b"\x7fELF"),
             "invalid programdata ELF at {address}"
+        );
+        ensure!(
+            u64::from_le_bytes(bytes[4..12].try_into()?) < capture.slot,
+            "programdata {address} changed in or after the target slot; program cache visibility cannot be reconstructed"
         );
     }
     for (address, pre) in keys.iter().zip(&receipt.meta.pre_balances) {
@@ -443,22 +483,48 @@ pub fn import_helius(capture_bytes: &[u8], receipt_bytes: &[u8]) -> Result<Archi
         boundary_slot:boundary.slot, after_transaction_index:boundary.index, captured_accounts:records.len(), absent_accounts:absent, clock_source:clock_source.to_owned(), missing_sysvars,
         runtime_limitations:vec![
             "Historical active features, runtime revision, bank fee schedule, and builtin versions are unverified; the runner uses its pinned runtime.".into(),
-            "The blockhash queue, program cache visibility, and slot-opening bank state are not reconstructed.".into(),
+            "The local replay skips recent blockhash age checks. The original queue, program cache, and slot-opening bank state are unavailable.".into(),
         ],
     };
-    Ok(ArchiveImport {
-        fixture: Fixture {
-            version: 1,
-            name: format!("Historical candidate {}", capture.signature),
-            clock,
-            programs: vec![],
-            accounts: records.into_values().collect(),
-            payer: None,
-            instructions: vec![],
-            transaction: Some(receipt.transaction.0),
-        },
-        provenance,
-    })
+    let fixture = Fixture {
+        checks: None,
+        symbol_files: Default::default(),
+        version: 1,
+        archive: Some(provenance),
+        name: format!("Historical candidate {}", capture.signature),
+        clock,
+        programs: vec![],
+        accounts: records.into_values().collect(),
+        payer: None,
+        instructions: vec![],
+        transaction: Some(receipt.transaction.0),
+    };
+    fixture
+        .inputs(Path::new("."))?
+        .apply(&mut simulator)
+        .context("restore historical accounts in the pinned runtime")?;
+    for account in &fixture.accounts {
+        let installed = simulator.get_account(&account.address);
+        if account.lamports == 0 {
+            ensure!(
+                installed.is_none(),
+                "absent account {} is present after restore",
+                account.address
+            );
+        } else {
+            let actual = installed.context("restored account missing")?;
+            ensure!(
+                actual.lamports == account.lamports
+                    && actual.owner == account.owner
+                    && actual.executable == account.executable
+                    && actual.rent_epoch == account.rent_epoch
+                    && actual.data == STANDARD.decode(&account.data)?,
+                "account {} differs after restore",
+                account.address
+            );
+        }
+    }
+    Ok(fixture)
 }
 
 #[derive(Debug, Serialize)]
@@ -567,7 +633,6 @@ pub fn compare_receipt(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::Path;
 
     // Signed local test transaction: transfer 1,234 lamports between two system accounts.
     const TRANSFER: &str = "AY8T5hEPGbStKwqCCmskHVLYhj7qZ3Z8/kl6y4Oceqen4ratPXXuJ9qIAOXqfG7XnfEzyMmuVQooU8ln44otCQkBAAEDA6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbgHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIBAgIAAQwCAAAA0gQAAAAAAAA=";
@@ -626,13 +691,20 @@ mod tests {
             &serde_json::to_vec(&capture)?,
             &serde_json::to_vec(&receipt)?,
         )?;
-        assert!(!imported.provenance.runtime_limitations.is_empty());
-        let run = crate::runner::run(&imported.fixture, Path::new("."))?;
-        let check = compare_receipt(&serde_json::to_vec(&receipt)?, &imported.fixture, &run)?;
+        assert!(
+            !imported
+                .archive
+                .as_ref()
+                .unwrap()
+                .runtime_limitations
+                .is_empty()
+        );
+        let run = crate::runner::run(&imported, Path::new("."))?;
+        let check = compare_receipt(&serde_json::to_vec(&receipt)?, &imported, &run)?;
         assert!(check.matches, "receipt mismatch: {:?}", check.fields);
         assert_eq!(check.fields["logMessages"], "unrecorded");
         receipt["result"]["meta"]["computeUnitsConsumed"] = json!(151);
-        let check = compare_receipt(&serde_json::to_vec(&receipt)?, &imported.fixture, &run)?;
+        let check = compare_receipt(&serde_json::to_vec(&receipt)?, &imported, &run)?;
         assert!(!check.matches);
         assert_eq!(check.fields["computeUnitsConsumed"], "different");
         Ok(())
@@ -652,6 +724,62 @@ mod tests {
     }
 
     #[test]
+    fn rejects_absence_that_would_leave_a_cached_builtin() -> Result<()> {
+        let (mut capture, receipt) = captures()?;
+        capture["accounts"][2]["response"]["result"]["value"] = Value::Null;
+        let err = import_helius(
+            &serde_json::to_vec(&capture)?,
+            &serde_json::to_vec(&receipt)?,
+        )
+        .unwrap_err();
+        assert!(err.to_string().contains("shadow a cached executable"));
+        Ok(())
+    }
+
+    #[test]
+    fn imports_upgradeable_elf_with_its_programdata() -> Result<()> {
+        let (mut capture, receipt) = captures()?;
+        let simulator = litesvm::LiteSVM::new();
+        let token_program: Address = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA".parse()?;
+        let elf = simulator
+            .accounts_db()
+            .try_program_elf_bytes(&token_program)
+            .expect("preset token ELF");
+        let id = Address::new_from_array([11; 32]);
+        let programdata_id = Address::new_from_array([12; 32]);
+        let mut program_bytes = 2u32.to_le_bytes().to_vec();
+        program_bytes.extend_from_slice(programdata_id.as_ref());
+        let mut programdata = vec![0; 45];
+        programdata[0] = 3;
+        programdata.extend_from_slice(elf);
+        let captures = capture["accounts"].as_array_mut().unwrap();
+        for (address, executable, data) in [
+            (id, true, program_bytes),
+            (programdata_id, false, programdata),
+        ] {
+            captures.push(rpc_pair("getHistoricalAccountInfo",json!([address.to_string(),{"slot":100,"transactionIndex":0},{"encoding":"base64"}]),json!({
+                "context":{"slot":101},"value":{"owner":bpf_loader_upgradeable::ID.to_string(),"lamports":1_000_000,"space":data.len(),
+                "data":[STANDARD.encode(&data),"base64"],"executable":executable,"rentEpoch":0,"lastUpdatedAt":{"slot":90,"transactionIndex":null}}
+            })));
+        }
+        let imported = import_helius(
+            &serde_json::to_vec(&capture)?,
+            &serde_json::to_vec(&receipt)?,
+        )?;
+        let mut restored = litesvm::LiteSVM::new();
+        imported.inputs(Path::new("."))?.apply(&mut restored)?;
+        assert_eq!(restored.accounts_db().try_program_elf_bytes(&id)?, elf);
+        capture["accounts"].as_array_mut().unwrap().pop();
+        let err = import_helius(
+            &serde_json::to_vec(&capture)?,
+            &serde_json::to_vec(&receipt)?,
+        )
+        .unwrap_err();
+        assert!(err.to_string().contains(&programdata_id.to_string()));
+        Ok(())
+    }
+
+    #[test]
     fn first_transaction_uses_parent_close_across_skipped_slots() -> Result<()> {
         let (mut capture, receipt) = captures()?;
         capture["block"]["response"]["result"]["signatures"] = json!([capture["signature"]]);
@@ -663,8 +791,11 @@ mod tests {
             &serde_json::to_vec(&capture)?,
             &serde_json::to_vec(&receipt)?,
         )?;
-        assert_eq!(archive.provenance.boundary_slot, 97);
-        assert_eq!(archive.provenance.after_transaction_index, None);
+        assert_eq!(archive.archive.as_ref().unwrap().boundary_slot, 97);
+        assert_eq!(
+            archive.archive.as_ref().unwrap().after_transaction_index,
+            None
+        );
         Ok(())
     }
 }

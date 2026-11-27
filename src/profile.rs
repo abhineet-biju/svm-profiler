@@ -26,6 +26,8 @@ pub struct Profile {
     pub runtime: &'static str,
     pub slot: u64,
     pub feature_set_sha256: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub archive: Option<crate::archive::ImportProvenance>,
     pub input_sha256: String,
     pub program_sha256: BTreeMap<String, String>,
     pub transaction_cu: u64,
@@ -59,6 +61,7 @@ pub struct Invocation {
     pub syscall_cu: u64,
     /// Includes native execution, loader charges and budget depleted on VM faults.
     pub runtime_cu: Option<u64>,
+    pub phases: crate::phases::PhaseSummary,
     pub sites: Vec<Site>,
     pub syscalls: Vec<Call>,
     pub stacks: Vec<Caller>,
@@ -81,6 +84,7 @@ pub struct Call {
 
 #[derive(Debug, Serialize)]
 pub struct Site {
+    pub phase: Option<crate::phases::SitePhase>,
     pub stack: u32,
     pub source: Vec<SourceFrame>,
     /// Keys are instruction indices in the guest text section.
@@ -91,19 +95,23 @@ pub struct Site {
 
 pub fn profile(fixture: &Fixture, directory: &Path) -> Result<Profile> {
     let run = runner::run(fixture, directory)?;
+    let symbol_files = fixture
+        .programs
+        .iter()
+        .filter_map(|p| Some((p.id.to_string(), p.symbols.as_ref()?)))
+        .chain(fixture.symbol_files.iter().map(|(k, p)| (k.clone(), p)));
     let mut symbols = BTreeMap::new();
-    for program in &fixture.programs {
-        if let Some(path) = &program.symbols
-            && run.elfs.contains_key(&program.id.to_string())
-        {
-            let path = directory.join(path);
-            symbols.insert(
-                program.id.to_string(),
-                fs::read(&path).with_context(|| format!("read symbols {}", path.display()))?,
-            );
-        }
+    for (id, path) in symbol_files.filter(|(id, _)| run.elfs.contains_key(id)) {
+        let path = directory.join(path);
+        ensure!(!symbols.contains_key(&id), "multiple symbol files for {id}");
+        symbols.insert(
+            id,
+            fs::read(&path).with_context(|| format!("read symbols {}", path.display()))?,
+        );
     }
-    from_run(&fixture.name, run, &symbols)
+    let mut profile = from_run(&fixture.name, run, &symbols)?;
+    profile.archive.clone_from(&fixture.archive);
+    Ok(profile)
 }
 
 /// Build a report from an observed run. Symbol bundles are keyed by program ID.
@@ -194,6 +202,7 @@ pub fn from_run(name: &str, run: Run, sidecars: &BTreeMap<String, Vec<u8>>) -> R
         .with_context(|| format!("assigned {accounted} CU but transaction consumed {total}"))?;
     Ok(Profile {
         version: 1,
+        archive: None,
         name: name.into(),
         runtime: RUNTIME,
         slot: run.clock.slot,
@@ -263,7 +272,7 @@ fn attribute(
             .transpose()
             .map(Option::unwrap_or_default)
     };
-    let stacks = frame
+    let stacks: Vec<_> = frame
         .stacks
         .iter()
         .map(|entry| {
@@ -275,7 +284,11 @@ fn attribute(
             })
         })
         .collect::<Result<_>>()?;
-    let settled = settled_steps(&frame, &charges, meter.is_some_and(|m| m.succeeded))?;
+    let settled = settled_steps(
+        &frame,
+        &charges,
+        meter.is_some_and(|m| m.completed_guest(&frame)),
+    )?;
     let mut pcs = BTreeMap::<(u32, u64), PcCost>::new();
     ensure!(
         frame.pcs.len() == frame.stack_ids.len(),
@@ -317,9 +330,10 @@ fn attribute(
             .or_default()
             .push((pc, cost));
     }
-    let sites = sites
+    let mut sites: Vec<_> = sites
         .into_iter()
         .map(|((stack, source), group)| Site {
+            phase: None,
             stack,
             source,
             guest_cu: group.iter().map(|(_, c)| c.guest).sum(),
@@ -327,7 +341,9 @@ fn attribute(
             pc_hits: group.into_iter().map(|(pc, c)| (pc, c.visits)).collect(),
         })
         .collect();
+    let phases = crate::phases::summarize(&stacks, &mut sites, syscall_cu, runtime_cu);
     Ok(Invocation {
+        phases,
         index: frame.index,
         parent: frame.parent,
         depth: frame.depth,

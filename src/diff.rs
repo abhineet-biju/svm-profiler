@@ -130,7 +130,7 @@ fn costs(profile: &Profile) -> BTreeMap<(String, String), (u64, u64)> {
             add(
                 &frame.program,
                 site_name(site).to_owned(),
-                site.guest_cu,
+                site.pc_hits.values().sum(),
                 site.guest_cu,
             );
         }

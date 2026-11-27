@@ -261,22 +261,46 @@ fn function_ranges(file: &object::File<'_>, text: &Range<u64>) -> BTreeMap<u64, 
 }
 
 fn phase(name: &str) -> Option<&'static str> {
-    if name.contains(" as anchor_lang::Accounts<") && name.ends_with(">::try_accounts") {
+    if (name.contains(" as anchor_lang::Accounts<") || name.contains(" as anchor_lang::Accounts>"))
+        && name.ends_with(">::try_accounts")
+    {
         Some("Anchor account validation")
     } else if name.contains(" as anchor_lang::AccountsExit>") && name.ends_with("::exit") {
         Some("Anchor account exit")
-    } else if name.contains(" as borsh::de::BorshDeserialize>") && name.contains("::deserialize") {
+    } else if name.contains(" as anchor_lang::AccountDeserialize>::try_deserialize") {
+        Some("Anchor account deserialization")
+    } else if name.contains(" as anchor_lang::AccountSerialize>::try_serialize") {
+        Some("Anchor account serialization")
+    } else if name.contains(" as borsh::de::BorshDeserialize>::deserialize")
+        || name.contains(" as borsh::de::BorshDeserialize>::array_from_reader")
+    {
         Some("Borsh deserialization")
-    } else if name.contains(" as borsh::ser::BorshSerialize>") && name.contains("::serialize") {
+    } else if name.contains(" as borsh::ser::BorshSerialize>::serialize") {
         Some("Borsh serialization")
     } else if name == "pinocchio::entrypoint::deserialize"
         || name.starts_with("pinocchio::entrypoint::deserialize::<")
+        || name == "pinocchio::entrypoint::clone_account_view"
+        || (name.starts_with("<pinocchio::entrypoint::") && name.ends_with(">::next_account"))
     {
         Some("Pinocchio account parsing")
     } else if name.starts_with("pinocchio::cpi::invoke")
         || name.starts_with("pinocchio::program::invoke")
     {
         Some("Pinocchio CPI wrapper")
+    } else if name.starts_with("solana_instruction_view::cpi::")
+        || name.starts_with("<solana_instruction_view::cpi::CpiAccount>::")
+        || name.starts_with("solana_cpi::invoke")
+        || name.starts_with("solana_cpi::cpi::invoke")
+        || name.starts_with("solana_invoke::invoke")
+        || (name.starts_with("<pinocchio_")
+            && (name.contains(" as pinocchio_token::instructions::CpiWriter>::")
+                || name.ends_with(">::invoke")
+                || name.ends_with(">::invoke_signed"))
+            && name.contains("::instructions::"))
+    {
+        Some("CPI preparation and invocation")
+    } else if name.starts_with("solana_program_entrypoint::deserialize") {
+        Some("Solana entrypoint parsing")
     } else {
         None
     }

@@ -17,6 +17,7 @@ pub struct StackEntry {
 
 #[derive(Default)]
 pub(crate) struct GuestTrace {
+    pub returned_status: Option<u64>,
     pub pcs: Vec<u64>,
     pub ids: Vec<u32>,
     pub stacks: Vec<StackEntry>,
@@ -29,6 +30,7 @@ pub(crate) fn trace(executable: &Executable, registers: RegisterTrace<'_>) -> Re
         pcs: Vec::with_capacity(registers.len()),
         ids: Vec::with_capacity(registers.len()),
         stacks: Vec::new(),
+        returned_status: None,
     };
     let mut edges = HashMap::new();
     let mut stack = 0u32;
@@ -37,16 +39,20 @@ pub(crate) fn trace(executable: &Executable, registers: RegisterTrace<'_>) -> Re
         guest.pcs.push(pc);
         guest.ids.push(stack);
 
-        let Some(next) = registers.get(index + 1) else {
-            break;
-        };
-        let next_pc = next[11];
         let offset = usize::try_from(pc).context("guest PC exceeds address space")?;
         ensure!(
             ebpf::is_pc_in_program(text, offset),
             "guest PC {pc} exceeds loaded text"
         );
-        match text[offset * ebpf::INSN_SIZE] {
+        let opcode = text[offset * ebpf::INSN_SIZE];
+        let Some(next) = registers.get(index + 1) else {
+            if opcode == ebpf::EXIT && stack == 0 {
+                guest.returned_status = Some(registers_at_pc[0]);
+            }
+            break;
+        };
+        let next_pc = next[11];
+        match opcode {
             ebpf::EXIT => {
                 let parent = stack
                     .checked_sub(1)

@@ -32,6 +32,20 @@ pub struct InvocationCharge {
     pub inclusive_cu: u64,
     /// Whether the builtin dispatcher returned success for this invocation.
     pub succeeded: bool,
+    /// Typed error returned by the native loader, when present. The guest's
+    /// final EXIT and r0 disambiguate an ordinary program error from a VM trap.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub instruction_error: Option<solana_instruction::error::InstructionError>,
+}
+
+impl InvocationCharge {
+    /// Whether the final guest instruction batch settled normally.
+    pub fn completed_guest(&self, frame: &crate::runner::Frame) -> bool {
+        self.succeeded
+            || frame.returned_status.is_some_and(|status| {
+                status != 0 && self.instruction_error.as_ref() == Some(&status.into())
+            })
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -74,7 +88,7 @@ impl Drop for RestoreCapture {
 }
 
 /// Capture a synchronous LiteSVM run on the calling thread.
-pub fn capture<T>(run: impl FnOnce() -> T) -> (T, MeterTrace) {
+pub(crate) fn capture<T>(run: impl FnOnce() -> T) -> (T, MeterTrace) {
     let _restore = RestoreCapture(CAPTURE.replace(Some(Capture::default())));
     let result = run();
     let mut trace = CAPTURE
@@ -90,13 +104,13 @@ pub fn capture<T>(run: impl FnOnce() -> T) -> (T, MeterTrace) {
 
 /// Install callbacks before loading the programs to be profiled. The registrar
 /// changes existing entries. It never adds a syscall that a feature gate disabled.
-pub fn instrument(svm: LiteSVM) -> LiteSVM {
+pub(crate) fn instrument(svm: LiteSVM) -> LiteSVM {
     svm.with_custom_syscall("svm_profiler_observer", register_syscalls)
 }
 
 /// Install invocation observers in the temporary cache passed to LiteSVM's
 /// `before_invocation` callback. Keep program accounts and guest ELFs untouched.
-pub fn instrument_invocations(context: &mut InvokeContext<'_, '_>) {
+pub(crate) fn instrument_invocations(context: &mut InvokeContext<'_, '_>) {
     if !CAPTURE.with_borrow(|capture| capture.is_some()) {
         return;
     }
@@ -124,6 +138,9 @@ pub fn instrument_invocations(context: &mut InvokeContext<'_, '_>) {
         else {
             continue;
         };
+        if std::ptr::fn_addr_eq(original, observe_builtin as NativeFunction) {
+            continue;
+        }
         CAPTURE.with_borrow_mut(|capture| {
             if let Some(capture) = capture {
                 capture.original_builtins.insert(key.to_bytes(), original);
@@ -198,6 +215,14 @@ fn observe_builtin(mut address: VmAddress, a: u64, b: u64, c: u64, d: u64, e: u6
             let before = context.get_remaining();
             forward(vm, original, [a, b, c, d, e]);
             let succeeded = vm.program_result.is_ok();
+            let instruction_error = match &vm.program_result {
+                solana_sbpf::error::ProgramResult::Err(
+                    solana_sbpf::error::EbpfError::SyscallError(error),
+                ) => error
+                    .downcast_ref::<solana_instruction::error::InstructionError>()
+                    .cloned(),
+                _ => None,
+            };
             let inclusive_cu = before - vm.context().get_remaining();
             CAPTURE.with_borrow_mut(|capture| {
                 if let Some(capture) = capture {
@@ -207,6 +232,7 @@ fn observe_builtin(mut address: VmAddress, a: u64, b: u64, c: u64, d: u64, e: u6
                         program_id: program.to_string(),
                         inclusive_cu,
                         succeeded,
+                        instruction_error,
                     });
                 }
             });
@@ -308,7 +334,9 @@ macro_rules! syscall_observers {
                 fn codegen(jit: &mut JitCompiler<Context>) {
                     jit.emit_external_call(dispatch);
                 }
-                if let Some((_, (original, _))) = program.get_function_registry().lookup_by_name(NAME.as_bytes()) {
+                if let Some((_, (original, _))) = program.get_function_registry().lookup_by_name(NAME.as_bytes())
+                    && !std::ptr::fn_addr_eq(original, dispatch as NativeFunction)
+                {
                     let registered = ORIGINAL.get_or_init(|| original);
                     assert!(std::ptr::fn_addr_eq(*registered, original), "different implementation registered for {NAME}");
                     program.unregister_function(NAME);
@@ -450,6 +478,42 @@ mod tests {
         // path it records guest PCs past the last CU; the interpreter stops sooner.
         #[cfg(all(target_arch = "x86_64", not(target_os = "windows")))]
         assert!(run.frames[1].pcs.len() as u64 > memo.inclusive_cu);
+        let profile =
+            crate::profile::from_run("budget boundary", run, &std::collections::BTreeMap::new())
+                .expect("checkpoint overruns must still produce a profile");
+        let frame = &profile.frames[1];
+        assert_eq!(
+            frame.guest_cu, 0,
+            "no guest batch reached a syscall boundary"
+        );
+        assert_eq!(frame.runtime_cu, Some(14));
+        assert_eq!(profile.unattributed_cu, 0);
+    }
+
+    #[test]
+    fn normal_guest_error_settles_the_final_batch() -> anyhow::Result<()> {
+        let input = fixture(json!([{
+            "program_id": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+            "data": STANDARD.encode([0xff])
+        }]));
+        let run = runner::run(&input, Path::new("."))?;
+        assert!(run.error.is_some());
+        let frame = &run.frames[0];
+        let charge = &run.meter.invocations[0];
+        assert!(!charge.succeeded);
+        assert!(
+            charge.completed_guest(frame),
+            "unknown token instruction exits with a program error: final r0 {:?}, meter {charge:?}, error {:?}, logs {:?}",
+            frame.returned_status,
+            run.error,
+            run.metadata.logs
+        );
+        let hits = frame.pcs.len() as u64;
+        let profile =
+            crate::profile::from_run("unknown token instruction", run, &std::collections::BTreeMap::new())?;
+        assert_eq!(profile.frames[0].guest_cu, hits);
+        assert_eq!(profile.frames[0].runtime_cu, Some(0));
+        Ok(())
     }
 
     #[test]

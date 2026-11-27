@@ -13,8 +13,11 @@ use sha2::{Digest, Sha256};
 use solana_account::ReadableAccount;
 use solana_address::Address;
 use solana_clock::Clock;
+use solana_loader_v3_interface::state::UpgradeableLoaderState;
+use solana_loader_v4_interface::state::LoaderV4State;
 use solana_message::AddressLoader;
 use solana_program_runtime::invoke_context::InvokeContext;
+use solana_sdk_ids::{bpf_loader, bpf_loader_deprecated, bpf_loader_upgradeable, loader_v4};
 use solana_transaction::{sanitized::SanitizedTransaction, versioned::VersionedTransaction};
 use solana_transaction_error::TransactionError;
 
@@ -39,6 +42,8 @@ pub struct Run {
     pub input_sha256: String,
     pub clock: Clock,
     pub feature_set_sha256: String,
+    /// Rent initialized by LiteSVM for file-based program storage read by this message.
+    pub synthetic_program_rent: BTreeMap<String, u64>,
 }
 
 #[derive(Debug)]
@@ -53,6 +58,8 @@ pub struct Frame {
     /// One physical guest call-chain ID per PC. Zero is the invocation entry.
     pub stack_ids: Vec<u32>,
     pub stacks: Vec<StackEntry>,
+    /// Register zero at the final root EXIT. A trap before that instruction has no status.
+    pub returned_status: Option<u64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -95,15 +102,12 @@ pub struct Balance {
 /// Runs an offline fixture. Both executions load the same program and account bytes.
 pub fn run(fixture: &Fixture, base_dir: &Path) -> Result<Run> {
     let inputs = fixture.inputs(base_dir)?;
-    let stock = LiteSVM::new_debuggable(false);
+    let mut stock = fixture.configure(LiteSVM::new_debuggable(false))?;
     let tx = fixture.message(&stock)?;
-    let is_wire = fixture.transaction.is_some();
-    let configure = |svm: LiteSVM| svm.with_sigverify(is_wire).with_blockhash_check(!is_wire);
-    let mut stock = configure(stock);
-    let mut traced = configure(tracing_vm());
+    let mut traced = fixture.configure(tracing_vm())?;
     inputs.apply(&mut stock)?;
     inputs.apply(&mut traced)?;
-    compare(stock, traced, &tx)
+    compare(stock, traced, &tx, &inputs.generated_storage())
 }
 
 /// Profiles a transaction using the setup routine from a LiteSVM test.
@@ -119,7 +123,7 @@ pub fn profile_transaction(
     let mut traced = tracing_vm();
     setup(&mut stock)?;
     setup(&mut traced)?;
-    compare(stock, traced, tx)
+    compare(stock, traced, tx, &BTreeSet::new())
 }
 
 fn tracing_vm() -> LiteSVM {
@@ -198,6 +202,7 @@ impl InvocationInspectCallback for Observer {
                 pcs: Vec::new(),
                 stack_ids: Vec::new(),
                 stacks: Vec::new(),
+                returned_status: None,
             });
         }
         // Agave presents completed register traces in return order, including CPIs.
@@ -214,6 +219,7 @@ impl InvocationInspectCallback for Observer {
                         frame.pcs = trace.pcs;
                         frame.stack_ids = trace.ids;
                         frame.stacks = trace.stacks;
+                        frame.returned_status = trace.returned_status;
                     }
                     Err(error) => {
                         state.stack_error = Some(error.context(format!(
@@ -227,7 +233,12 @@ impl InvocationInspectCallback for Observer {
     }
 }
 
-fn compare(mut stock: LiteSVM, mut traced: LiteSVM, tx: &VersionedTransaction) -> Result<Run> {
+fn compare(
+    mut stock: LiteSVM,
+    mut traced: LiteSVM,
+    tx: &VersionedTransaction,
+    generated: &BTreeSet<Address>,
+) -> Result<Run> {
     tx.sanitize().context("sanitize transaction")?;
     let environment = Environment::read(&stock)?;
     ensure!(
@@ -275,16 +286,23 @@ fn compare(mut stock: LiteSVM, mut traced: LiteSVM, tx: &VersionedTransaction) -
         }
         initial.insert(address, before);
     }
+    let synthetic_program_rent: BTreeMap<_, _> = generated
+        .iter()
+        .filter_map(|addr| {
+            initial
+                .get(addr)?
+                .as_ref()
+                .map(|a| (addr.to_string(), a.lamports))
+        })
+        .collect();
+    let input_sha256 = environment.input_digest(tx, &initial, &stock, generated)?;
     let reference = stock.send_transaction(tx.clone());
-    let (observed, meter) = meter::capture(|| traced.send_transaction(tx.clone()));
-    let (reference_meta, reference_error) = match reference {
+    let split = |result: litesvm::types::TransactionResult| match result {
         Ok(meta) => (meta, None),
         Err(failure) => (failure.meta, Some(failure.err)),
     };
-    let (meta, error) = match observed {
-        Ok(meta) => (meta, None),
-        Err(failure) => (failure.meta, Some(failure.err)),
-    };
+    let ((meta, error), meter) = meter::capture(|| split(traced.send_transaction(tx.clone())));
+    let (reference_meta, reference_error) = split(reference);
     ensure!(
         error == reference_error,
         "traced status differs from reference: traced {error:?}, reference {reference_error:?}"
@@ -303,7 +321,6 @@ fn compare(mut stock: LiteSVM, mut traced: LiteSVM, tx: &VersionedTransaction) -
     if let Some(error) = observed.stack_error {
         return Err(error);
     }
-    let input_sha256 = environment.input_digest(tx, &initial)?;
     let balances = resolved
         .iter()
         .map(|address| Balance {
@@ -353,6 +370,7 @@ fn compare(mut stock: LiteSVM, mut traced: LiteSVM, tx: &VersionedTransaction) -
         input_sha256,
         clock: environment.clock,
         feature_set_sha256: environment.features,
+        synthetic_program_rent,
     })
 }
 
@@ -402,17 +420,64 @@ impl Environment {
         })
     }
 
-    fn input_digest(&self, tx: &VersionedTransaction, accounts: &AccountMap) -> Result<String> {
+    fn input_digest(
+        &self,
+        tx: &VersionedTransaction,
+        accounts: &AccountMap,
+        svm: &LiteSVM,
+        generated: &BTreeSet<Address>,
+    ) -> Result<String> {
+        // A versioned program can also pass its own ProgramData to an instruction.
+        // Keep the deployment header when excluding that program's code from the workload.
+        let mut elf_offsets = BTreeMap::new();
+        for address in accounts.keys() {
+            let Some(account) = svm.accounts_db().get_account_ref(address) else {
+                continue;
+            };
+            if !account.executable() {
+                continue;
+            }
+            let owner = account.owner();
+            if owner == &bpf_loader_upgradeable::ID {
+                if let Ok(UpgradeableLoaderState::Program {
+                    programdata_address,
+                }) = wincode::deserialize(account.data())
+                {
+                    elf_offsets.insert(
+                        programdata_address,
+                        UpgradeableLoaderState::size_of_programdata_metadata(),
+                    );
+                }
+            } else if owner == &loader_v4::ID {
+                elf_offsets.insert(*address, LoaderV4State::program_data_offset());
+            } else if owner == &bpf_loader::ID || owner == &bpf_loader_deprecated::ID {
+                elf_offsets.insert(*address, 0);
+            }
+        }
         let mut hash = Sha256::new();
         hash.update(b"svm-profiler/input/v1");
         hash.update(Sha256::digest(wincode::serialize(tx)?));
         hash.update(Sha256::digest(serde_json::to_vec(self)?));
         for (address, account) in accounts {
             hash.update(address.as_ref());
-            if let Some(account) = account.as_ref().filter(|a| a.executable) {
-                // Replacing an executable is the intervention when comparing two builds.
-                hash.update(b"executable");
-                hash.update(account.owner.as_bytes());
+            if let Some(&offset) = elf_offsets.get(address)
+                && let Some(digest) = account
+            {
+                let raw = svm
+                    .accounts_db()
+                    .get_account_ref(address)
+                    .context("missing executable storage")?;
+                let header = raw
+                    .data()
+                    .get(..offset)
+                    .context("truncated loader metadata")?;
+                let mut metadata = digest.clone();
+                metadata.data_sha256 = hex::encode(Sha256::digest(header));
+                metadata.data_len = header.len();
+                if generated.contains(address) {
+                    metadata.lamports = 0;
+                }
+                hash.update(Sha256::digest(serde_json::to_vec(&metadata)?));
             } else {
                 hash.update(Sha256::digest(serde_json::to_vec(account)?));
             }

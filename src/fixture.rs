@@ -1,7 +1,9 @@
 //! Portable inputs for a single transaction in the pinned LiteSVM runtime.
 
+mod capture;
+
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     fs,
     path::{Path, PathBuf},
 };
@@ -24,7 +26,14 @@ use solana_transaction::versioned::VersionedTransaction;
 #[serde(deny_unknown_fields)]
 pub struct Fixture {
     pub version: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub checks: Option<ReplayChecks>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub symbol_files: BTreeMap<String, PathBuf>,
     pub name: String,
+    /// Evidence and runtime limitations from an offline historical account import.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub archive: Option<crate::archive::ImportProvenance>,
     #[serde(default)]
     pub clock: Option<Clock>,
     #[serde(default)]
@@ -36,6 +45,16 @@ pub struct Fixture {
     pub instructions: Vec<FixtureInstruction>,
     /// Base64-encoded Solana wire transaction, an alternative to payer and instructions.
     pub transaction: Option<String>,
+}
+
+/// Transaction verification and the recent blockhash of a captured test VM.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReplayChecks {
+    pub verify_signatures: bool,
+    pub check_blockhash: bool,
+    pub latest_blockhash: String,
+    pub log_bytes_limit: Option<usize>,
 }
 
 /// A release ELF and its optional companion with debug information.
@@ -102,6 +121,24 @@ impl Fixture {
             .with_context(|| format!("parse fixture {}", path.display()))?;
         fixture.validate()?;
         Ok(fixture)
+    }
+
+    pub(crate) fn configure(&self, mut svm: LiteSVM) -> Result<LiteSVM> {
+        if let Some(checks) = &self.checks {
+            svm.set_latest_blockhash(
+                checks
+                    .latest_blockhash
+                    .parse()
+                    .context("invalid fixture blockhash")?,
+            );
+            Ok(svm
+                .with_sigverify(checks.verify_signatures)
+                .with_blockhash_check(checks.check_blockhash)
+                .with_log_bytes_limit(checks.log_bytes_limit))
+        } else {
+            let wire = self.transaction.is_some();
+            Ok(svm.with_sigverify(wire).with_blockhash_check(!wire))
+        }
     }
 
     fn validate(&self) -> Result<()> {
@@ -182,7 +219,7 @@ impl Fixture {
         })
     }
 
-    pub(crate) fn message(&self, svm: &LiteSVM) -> Result<VersionedTransaction> {
+    pub fn message(&self, svm: &LiteSVM) -> Result<VersionedTransaction> {
         if let Some(encoded) = &self.transaction {
             let bytes = STANDARD
                 .decode(encoded)
@@ -235,7 +272,27 @@ impl Fixture {
 }
 
 impl Inputs {
+    pub(crate) fn generated_storage(&self) -> BTreeSet<Address> {
+        self.programs
+            .iter()
+            .map(|(id, loader, _)| {
+                if loader == &bpf_loader_upgradeable::ID {
+                    Address::find_program_address(&[id.as_ref()], loader).0
+                } else {
+                    *id
+                }
+            })
+            .collect()
+    }
+
     pub(crate) fn apply(&self, svm: &mut LiteSVM) -> Result<()> {
+        let generated = self.generated_storage();
+        for (address, _) in &self.accounts {
+            ensure!(
+                !generated.contains(address),
+                "account {address} collides with generated program storage"
+            );
+        }
         if let Some(clock) = &self.clock {
             svm.set_sysvar(clock);
         }

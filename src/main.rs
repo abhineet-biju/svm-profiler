@@ -1,6 +1,5 @@
 use std::{
-    collections::{BTreeMap, BTreeSet},
-    fmt::Write as _,
+    collections::BTreeSet,
     fs,
     io::{self, Write as _},
     path::{Path, PathBuf},
@@ -11,11 +10,10 @@ use std::{
 use anyhow::{Context, Result, ensure};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use solana_address::Address;
-use svm_profiler::{
-    diff,
-    fixture::Fixture,
-    profile::{self, Profile},
-};
+use svm_profiler::{archive, diff, fixture::Fixture, profile, runner};
+
+mod text;
+use text::{display, display_diff};
 
 #[derive(Parser)]
 #[command(
@@ -32,11 +30,23 @@ enum Command {
     /// Execute a frozen transaction and report its reconciled compute costs.
     Profile {
         fixture: PathBuf,
+        /// Write an interactive, self-contained HTML report.
+        #[arg(long, value_name = "FILE", conflicts_with = "output")]
+        html: Option<PathBuf>,
         #[command(flatten)]
         artifacts: Artifacts,
         #[command(flatten)]
         output: Output,
     },
+    /// Turn saved Helius account reads and a landed RPC receipt into an offline fixture.
+    ImportArchive {
+        capture: PathBuf,
+        receipt: PathBuf,
+        #[arg(short, long)]
+        output: Option<PathBuf>,
+    },
+    /// Compare a signed wire fixture against the fields recorded by getTransaction.
+    VerifyReceipt { fixture: PathBuf, receipt: PathBuf },
     /// Compare two program builds on one or more identical transaction fixtures.
     Compare {
         #[arg(required = true)]
@@ -111,24 +121,41 @@ fn apply(
     symbols: &[Mapping],
     used: &mut BTreeSet<Address>,
 ) -> Result<()> {
-    for (list, is_symbol) in [(programs, false), (symbols, true)] {
-        let mut unique = BTreeSet::new();
-        for mapping in list {
-            ensure!(
-                unique.insert(mapping.id),
-                "duplicate override for {}",
-                mapping.id
-            );
-            if let Some(program) = fixture.programs.iter_mut().find(|p| p.id == mapping.id) {
-                if is_symbol {
-                    program.symbols = Some(mapping.path.clone());
-                } else {
-                    program.elf.clone_from(&mapping.path);
-                    program.symbols = None;
-                }
-                used.insert(mapping.id);
-            }
+    let mut unique = BTreeSet::new();
+    for mapping in programs {
+        ensure!(
+            unique.insert(mapping.id),
+            "duplicate ELF override for {}",
+            mapping.id
+        );
+        if let Some(program) = fixture.programs.iter_mut().find(|p| p.id == mapping.id) {
+            program.elf.clone_from(&mapping.path);
+            program.symbols = None;
+        } else if fixture.has_embedded_program(&mapping.id) {
+            fixture.replace_embedded_program(&mapping.id, &read(&mapping.path)?)?;
+        } else {
+            continue;
         }
+        fixture.symbol_files.remove(&mapping.id.to_string());
+        used.insert(mapping.id);
+    }
+    unique.clear();
+    for mapping in symbols {
+        ensure!(
+            unique.insert(mapping.id),
+            "duplicate symbol override for {}",
+            mapping.id
+        );
+        if let Some(program) = fixture.programs.iter_mut().find(|p| p.id == mapping.id) {
+            program.symbols = Some(mapping.path.clone());
+        } else if fixture.has_embedded_program(&mapping.id) {
+            fixture
+                .symbol_files
+                .insert(mapping.id.to_string(), mapping.path.clone());
+        } else {
+            continue;
+        }
+        used.insert(mapping.id);
     }
     Ok(())
 }
@@ -154,6 +181,7 @@ fn execute(command: Command) -> Result<ExitCode> {
     match command {
         Command::Profile {
             fixture: path,
+            html,
             artifacts,
             output,
         } => {
@@ -174,8 +202,32 @@ fn execute(command: Command) -> Result<ExitCode> {
                     .map(|m| m.id),
             )?;
             let p = profile::profile(&fixture, directory(&path))?;
-            output.write(&p, || display(&p, output.top))?;
+            if let Some(path) = html {
+                write_output(Some(&path), svm_profiler::view::html(&p)?.as_bytes())?;
+            } else {
+                output.write(&p, || display(&p, output.top))?;
+            }
             Ok(ExitCode::SUCCESS)
+        }
+        Command::ImportArchive {
+            capture,
+            receipt,
+            output,
+        } => {
+            let fixture = archive::import_helius(&read(&capture)?, &read(&receipt)?)?;
+            write_output(output.as_deref(), &json_bytes(&fixture)?)?;
+            Ok(ExitCode::SUCCESS)
+        }
+        Command::VerifyReceipt { fixture, receipt } => {
+            let f = Fixture::load(&fixture)?;
+            let run = runner::run(&f, directory(&fixture))?;
+            let result = archive::compare_receipt(&read(&receipt)?, &f, &run)?;
+            write_output(None, &json_bytes(&result)?)?;
+            Ok(if result.matches {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::from(2)
+            })
         }
         Command::Compare {
             fixtures,
@@ -196,6 +248,7 @@ fn execute(command: Command) -> Result<ExitCode> {
             let mut comparisons = Vec::new();
             let mut used_base = BTreeSet::new();
             let mut used_candidate = BTreeSet::new();
+            let mut exercised = BTreeSet::new();
             let mut failed = false;
             for path in fixtures {
                 let mut f = Fixture::load(&path)?;
@@ -209,12 +262,24 @@ fn execute(command: Command) -> Result<ExitCode> {
                 ensure!(
                     candidate
                         .iter()
-                        .any(|c| f.programs.iter().any(|p| p.id == c.id)),
+                        .any(|c| f.programs.iter().any(|p| p.id == c.id)
+                            || f.has_embedded_program(&c.id)),
                     "{} declares no candidate program",
                     path.display()
                 );
                 apply(&mut f, &candidate, &candidate_symbols, &mut used_candidate)?;
                 let next = profile::profile(&f, directory(&path))?;
+                for c in &candidate {
+                    let id = c.id.to_string();
+                    if base
+                        .frames
+                        .iter()
+                        .chain(&next.frames)
+                        .any(|f| f.program == id && f.inclusive_cu.is_some())
+                    {
+                        exercised.insert(c.id);
+                    }
+                }
                 let row = diff::compare(&base, &next)?;
                 failed |= (!allow_behavior_change && !row.changes.is_empty())
                     || max_increase.is_some_and(|limit| row.delta_cu > i128::from(limit));
@@ -229,6 +294,13 @@ fn execute(command: Command) -> Result<ExitCode> {
                     .map(|m| m.id),
             )?;
             used_all(&used_candidate, candidate.iter().map(|m| m.id))?;
+            for c in &candidate {
+                ensure!(
+                    exercised.contains(&c.id),
+                    "no fixture invoked candidate program {}",
+                    c.id
+                );
+            }
             output.write(&comparisons, || display_diff(&comparisons, output.top))?;
             Ok(if failed {
                 ExitCode::from(2)
@@ -251,163 +323,37 @@ impl Output {
     ) -> Result<()> {
         let bytes = match self.format {
             Format::Text => text()?.into_bytes(),
-            Format::Json => {
-                let mut result = serde_json::to_vec_pretty(value)?;
-                result.push(b'\n');
-                result
-            }
+            Format::Json => json_bytes(value)?,
         };
-        if let Some(path) = &self.output {
-            fs::write(path, bytes).with_context(|| format!("write {}", path.display()))
-        } else {
-            io::stdout()
-                .lock()
-                .write_all(&bytes)
-                .context("write report")
-        }
+        write_output(self.output.as_deref(), &bytes)
     }
 }
 
-fn display(p: &Profile, top: usize) -> Result<String> {
-    let mut out = String::new();
-    writeln!(
-        out,
-        "{}   {} CU   {}",
-        p.name,
-        p.transaction_cu,
-        p.outcome.error.as_deref().unwrap_or("success")
-    )?;
-    writeln!(
-        out,
-        "{}   slot {}   stock execution matched\n",
-        p.runtime, p.slot
-    )?;
-    writeln!(
-        out,
-        "{:>8} {:>8} {:>8} {:>8} {:>8}  Invocation",
-        "Total", "Self", "Guest", "Syscall", "Runtime"
-    )?;
-    fn show(out: &mut String, p: &Profile, parent: Option<usize>) -> Result<()> {
-        for f in p.frames.iter().filter(|f| f.parent == parent) {
-            let unit = |v: Option<u64>| v.map_or_else(|| "?".into(), |v| v.to_string());
-            writeln!(
-                out,
-                "{:>8} {:>8} {:>8} {:>8} {:>8}  {}[{}] {}",
-                unit(f.inclusive_cu),
-                unit(f.exclusive_cu),
-                f.guest_cu,
-                f.syscall_cu,
-                unit(f.runtime_cu),
-                "  ".repeat(f.depth.saturating_sub(1)),
-                f.index,
-                f.program
-            )?;
-            show(out, p, Some(f.index))?;
-        }
-        Ok(())
-    }
-    show(&mut out, p, None)?;
-    if p.unattributed_cu > 0 {
-        writeln!(out, "{} CU outside observed frames", p.unattributed_cu)?;
-    }
-    if top > 0 {
-        let mut sites = Vec::new();
-        for f in &p.frames {
-            let mut locations = BTreeMap::new();
-            for site in &f.sites {
-                for pc in site.pc_hits.keys() {
-                    locations.insert((Some(site.stack), *pc), site);
-                }
-            }
-            let mut calls = BTreeMap::new();
-            for c in &f.syscalls {
-                if let Some(cu) = c.charge.exclusive_cu {
-                    let e = calls
-                        .entry((&c.charge.name, c.charge.pc, c.stack))
-                        .or_insert((0u64, 0u64));
-                    e.0 += cu;
-                    e.1 += 1;
-                }
-            }
-            for ((name, pc, stack), (cu, n)) in calls {
-                let loc = pc
-                    .and_then(|pc| locations.get(&(stack, pc)))
-                    .map(|s| location(s))
-                    .filter(|s| !s.is_empty());
-                let suffix = loc
-                    .or_else(|| pc.map(|pc| format!("pc {pc}")))
-                    .unwrap_or_default();
-                sites.push((cu, format!("[{}] {name} ×{n}  {suffix}", f.index)));
-            }
-            for s in &f.sites {
-                let suffix = location(s);
-                sites.push((
-                    s.guest_cu,
-                    format!(
-                        "[{}] {}  {suffix}",
-                        f.index,
-                        s.source
-                            .first()
-                            .and_then(|s| s.function.as_deref())
-                            .unwrap_or("unresolved guest instructions")
-                    ),
-                ));
-            }
-        }
-        sites.sort_by_key(|s| std::cmp::Reverse(s.0));
-        if !sites.is_empty() {
-            writeln!(out, "\nHot spots (exclusive CU)")?;
-            for (cu, label) in sites.into_iter().take(top) {
-                writeln!(out, "{cu:>8}  {label}")?;
-            }
-        }
-    }
-    writeln!(out, "\n{} changed accounts", p.outcome.accounts.len())?;
-    Ok(out)
+fn read(path: &Path) -> Result<Vec<u8>> {
+    fs::read(path).with_context(|| format!("read {}", path.display()))
 }
 
-fn location(site: &profile::Site) -> String {
-    site.source
-        .iter()
-        .find_map(|f| Some(format!("{}:{}", f.file.as_ref()?, f.line?)))
-        .unwrap_or_default()
+fn json_bytes(value: &impl serde::Serialize) -> Result<Vec<u8>> {
+    let mut data = serde_json::to_vec_pretty(value)?;
+    data.push(b'\n');
+    Ok(data)
 }
 
-fn display_diff(rows: &[diff::Comparison], top: usize) -> Result<String> {
-    let mut out = String::new();
-    for r in rows {
-        writeln!(
-            out,
-            "{}   {} → {} CU ({:+})",
-            r.scenario, r.before_cu, r.after_cu, r.delta_cu
-        )?;
-        if r.changes.is_empty() {
-            writeln!(out, "  Same observed outcome and account changes")?;
-        }
-        for change in &r.changes {
-            writeln!(out, "  {change}")?;
-        }
-        for c in r.cost_changes.iter().take(top) {
-            writeln!(
-                out,
-                "  {:+8} CU  {}  {}  ({} → {} events)",
-                c.delta_cu, c.program, c.operation, c.before_events, c.after_events
-            )?;
-        }
+fn write_output(path: Option<&Path>, bytes: &[u8]) -> Result<()> {
+    if let Some(path) = path {
+        let parent = path
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or(Path::new("."));
+        let mut temp = tempfile::NamedTempFile::new_in(parent)?;
+        temp.write_all(bytes)?;
+        temp.persist_noclobber(path)
+            .with_context(|| format!("create {}", path.display()))?;
+    } else {
+        io::stdout()
+            .lock()
+            .write_all(bytes)
+            .context("write report")?;
     }
-    if rows.len() > 1 {
-        let mut sorted: Vec<_> = rows.iter().collect();
-        sorted.sort_by_key(|r| r.delta_cu);
-        if let Some(worst) = sorted.last() {
-            writeln!(
-                out,
-                "{} fixtures, median delta {:+} CU (nearest rank), largest increase {:+} CU on {}",
-                rows.len(),
-                sorted[(rows.len() - 1) / 2].delta_cu,
-                worst.delta_cu,
-                worst.scenario
-            )?;
-        }
-    }
-    Ok(out)
+    Ok(())
 }
