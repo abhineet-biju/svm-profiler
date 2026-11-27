@@ -1,0 +1,278 @@
+//! Map interpreter instruction indices to ELF symbols and DWARF inline frames.
+use std::{borrow::Cow, collections::BTreeMap, ops::Range, rc::Rc};
+
+use addr2line::Context;
+use anyhow::{Context as _, Result, ensure};
+use gimli::{Dwarf, EndianRcSlice, LittleEndian};
+use object::{Object, ObjectSection, ObjectSegment, ObjectSymbol, SegmentFlags, SymbolKind};
+use serde::{Deserialize, Serialize};
+
+const SLOT_BYTES: u64 = 8;
+type DwarfReader = EndianRcSlice<LittleEndian>;
+
+/// A frame reported by debug information or an unambiguous ELF function symbol.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct SourceFrame {
+    pub function: Option<String>,
+    pub file: Option<String>,
+    pub line: Option<u32>,
+    pub column: Option<u32>,
+    /// Meaning supported by the qualified function name of this frame.
+    pub phase: Option<String>,
+}
+
+pub struct Symbolizer {
+    text: Range<u64>,
+    dwarf: Context<DwarfReader>,
+    symbols: BTreeMap<u64, Option<String>>,
+}
+
+impl Symbolizer {
+    /// Load debug information from the executable or a verified companion ELF.
+    pub fn from_elf(program: &[u8], sidecar: Option<&[u8]>) -> Result<Self> {
+        let elf = parse_sbpf(program)?;
+        let text = code_range(&elf)?;
+        let symbols = if let Some(bytes) = sidecar {
+            let companion = parse_sbpf(bytes).context("invalid symbols ELF")?;
+            verify_companion(&elf, &companion, bytes)
+                .context("symbols do not match the program")?;
+            companion
+        } else {
+            elf
+        };
+        let dwarf = Dwarf::load(|id| -> Result<DwarfReader> {
+            let data = symbols
+                .section_by_name(id.name())
+                .map(|section| section.uncompressed_data())
+                .transpose()?;
+            let bytes = data.map_or_else(Rc::default, |data| Rc::from(data.as_ref()));
+            Ok(EndianRcSlice::new(bytes, LittleEndian))
+        })?;
+        Ok(Self {
+            dwarf: Context::from_dwarf(dwarf).context("reading DWARF")?,
+            symbols: function_ranges(&symbols, &text),
+            text,
+        })
+    }
+
+    /// Resolve an instruction index relative to the start of the executable code.
+    /// Frames run from the innermost inlined function to the physical function.
+    pub fn resolve(&self, pc: u64) -> Result<Vec<SourceFrame>> {
+        let Some(address) = pc
+            .checked_mul(SLOT_BYTES)
+            .and_then(|offset| self.text.start.checked_add(offset))
+        else {
+            return Ok(Vec::new());
+        };
+        if !self.text.contains(&address) {
+            return Ok(Vec::new());
+        }
+        let mut frames = Vec::new();
+        let mut locations = self.dwarf.find_frames(address).skip_all_loads()?;
+        while let Some(frame) = locations.next()? {
+            let function = frame
+                .function
+                .as_ref()
+                .map(|name| name.demangle())
+                .transpose()?
+                .map(Cow::into_owned);
+            let location = frame.location.as_ref();
+            frames.push(SourceFrame {
+                phase: function.as_deref().and_then(phase).map(str::to_owned),
+                function,
+                file: location.and_then(|loc| loc.file.map(str::to_owned)),
+                line: location.and_then(|loc| loc.line),
+                column: location.and_then(|loc| loc.column),
+            });
+        }
+        if let Some(name) = self
+            .symbols
+            .range(..=address)
+            .next_back()
+            .and_then(|(_, value)| value.as_ref())
+        {
+            if frames.is_empty() {
+                frames.push(SourceFrame {
+                    function: Some(name.clone()),
+                    file: None,
+                    line: None,
+                    column: None,
+                    phase: phase(name).map(str::to_owned),
+                });
+            } else if let Some(outer) = frames.last_mut().filter(|frame| frame.function.is_none()) {
+                outer.function = Some(name.clone());
+                outer.phase = phase(name).map(str::to_owned);
+            }
+        }
+        frames.retain(|frame| {
+            frame.function.is_some() || frame.file.is_some() || frame.line.is_some()
+        });
+        Ok(frames)
+    }
+}
+
+fn parse_sbpf(bytes: &[u8]) -> Result<object::File<'_>> {
+    let file = object::File::parse(bytes).context("reading ELF")?;
+    let object::File::Elf64(elf) = &file else {
+        anyhow::bail!("expected a 64-bit Solana ELF")
+    };
+    // The legacy Solana target uses 0x107; newer toolchains emit EM_BPF.
+    let machine = elf.elf_header().e_machine.get(elf.endian());
+    ensure!(
+        file.is_little_endian() && matches!(machine, object::elf::EM_BPF | 0x107),
+        "expected a little-endian sBPF ELF"
+    );
+    Ok(file)
+}
+
+fn code_range(file: &object::File<'_>) -> Result<Range<u64>> {
+    // sBPF v3 deploy binaries can omit the section table. The stricter loader
+    // locates the bytecode in the executable PT_LOAD program header.
+    let (start, size) = match file.section_by_name(".text") {
+        Some(section) => (section.address(), section.size()),
+        None => {
+            let mut code = file.segments().filter(|segment| matches!(segment.flags(), SegmentFlags::Elf { p_flags } if p_flags & object::elf::PF_X != 0));
+            let segment = code.next().context("ELF is missing its executable code")?;
+            ensure!(code.next().is_none(), "ambiguous executable segments");
+            (segment.address(), segment.size())
+        }
+    };
+    ensure!(
+        size > 0 && size % SLOT_BYTES == 0,
+        "invalid sBPF code length {size}"
+    );
+    Ok(start..start.checked_add(size).context("code address overflow")?)
+}
+
+fn verify_companion(
+    program: &object::File<'_>,
+    companion: &object::File<'_>,
+    companion_bytes: &[u8],
+) -> Result<()> {
+    ensure!(
+        program.entry() == companion.entry()
+            && program.flags() == companion.flags()
+            && code_range(program)? == code_range(companion)?,
+        "entry point, VM version, or code layout differs"
+    );
+    let segments = |file: &object::File<'_>| file.segments().count();
+    ensure!(
+        segments(program) != 0 && segments(program) == segments(companion),
+        "loadable segment count differs"
+    );
+    // objcopy --only-keep-debug omits the loaded bytes. Such a file needs an
+    // identity written by the linker/objcopy. Addresses alone cannot identify a build.
+    let layout_only = companion
+        .section_by_name(".text")
+        .is_some_and(|text| text.file_range().is_none());
+    let linked_crc = program.gnu_debuglink()?.map(|(_, crc)| crc);
+    if let Some(expected) = linked_crc {
+        // A debug link names a separate file; an unstripped ELF still proves its
+        // identity with the loaded bytes even when it is not that linked file.
+        if layout_only {
+            ensure!(
+                crc32fast::hash(companion_bytes) == expected,
+                "GNU debuglink checksum differs"
+            );
+        }
+    }
+    let program_id = program.build_id()?;
+    let companion_id = companion.build_id()?;
+    if let (Some(a), Some(b)) = (program_id, companion_id) {
+        ensure!(a == b, "GNU build IDs differ");
+    }
+    if layout_only {
+        ensure!(
+            linked_crc.is_some()
+                || program_id.is_some_and(|id| !id.is_empty() && Some(id) == companion_id),
+            "debug-only sidecar lacks a matching GNU build ID or debuglink; supply the unstripped linker output from the same build"
+        );
+        return Ok(());
+    }
+    for (loaded, debug) in program.segments().zip(companion.segments()) {
+        ensure!(
+            loaded.address() == debug.address()
+                && loaded.size() == debug.size()
+                && loaded.flags() == debug.flags()
+                && loaded.data()? == debug.data()?,
+            "loadable bytes or layout differ at {:#x}",
+            loaded.address()
+        );
+    }
+    // Legacy ELF files can put the dynamic relocation metadata in a separate
+    // PT_DYNAMIC outside all PT_LOAD segments.
+    if let Some(dynamic) = program.section_by_name(".dynamic") {
+        let other = companion
+            .section_by_name(".dynamic")
+            .context("missing .dynamic section")?;
+        ensure!(
+            dynamic.address() == other.address() && dynamic.data()? == other.data()?,
+            "dynamic relocation metadata differs"
+        );
+    }
+    Ok(())
+}
+
+fn function_ranges(file: &object::File<'_>, text: &Range<u64>) -> BTreeMap<u64, Option<String>> {
+    let mut boundaries: BTreeMap<u64, Vec<(String, bool)>> = BTreeMap::new();
+    for symbol in file.symbols().chain(file.dynamic_symbols()) {
+        let start = symbol.address();
+        if symbol.kind() != SymbolKind::Text || !symbol.is_definition() || !text.contains(&start) {
+            continue;
+        }
+        let Ok(raw) = symbol.name() else { continue };
+        if raw.is_empty() {
+            continue;
+        }
+        // A size-zero symbol identifies its entry only. Extending it to the next
+        // symbol can label thousands of instructions incorrectly on stripped builds.
+        let end = start.saturating_add(symbol.size().max(1)).min(text.end);
+        let name = addr2line::demangle_auto(Cow::Borrowed(raw), None).into_owned();
+        boundaries
+            .entry(start)
+            .or_default()
+            .push((name.clone(), true));
+        boundaries.entry(end).or_default().push((name, false));
+    }
+    let mut active: BTreeMap<String, usize> = BTreeMap::new();
+    let mut ranges = BTreeMap::new();
+    for (addr, events) in boundaries {
+        for (name, starts) in events {
+            if starts {
+                *active.entry(name).or_default() += 1;
+            } else if let Some(count) = active.get_mut(&name) {
+                *count -= 1;
+                if *count == 0 {
+                    active.remove(&name);
+                }
+            }
+        }
+        // Identical code folding can leave several distinct source functions at
+        // one address. The symbol table provides no evidence for choosing one.
+        let name = if active.len() == 1 {
+            active.keys().next().cloned()
+        } else {
+            None
+        };
+        ranges.insert(addr, name);
+    }
+    ranges
+}
+
+fn phase(name: &str) -> Option<&'static str> {
+    if name.contains(" as anchor_lang::Accounts<") && name.ends_with(">::try_accounts") {
+        Some("Anchor account validation")
+    } else if name.contains(" as anchor_lang::AccountsExit>") && name.ends_with("::exit") {
+        Some("Anchor account exit")
+    } else if name.contains(" as borsh::de::BorshDeserialize>") && name.contains("::deserialize") {
+        Some("Borsh deserialization")
+    } else if name.contains(" as borsh::ser::BorshSerialize>") && name.contains("::serialize") {
+        Some("Borsh serialization")
+    } else if name.starts_with("pinocchio::cpi::invoke")
+        || name.starts_with("pinocchio::program::invoke")
+    {
+        Some("Pinocchio CPI wrapper")
+    } else {
+        None
+    }
+}
