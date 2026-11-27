@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "name": "Squads v4 execute ATA proposal and reclaim rent",
+  "payer": "AKnL4NNf3DGWZJS6cPknBuEGnVsV4A4m5tgebLHaRSZ9",
+  "programs": [
+    {
+      "id": "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf",
+      "elf": "squads_multisig_program.so"
+    }
+  ],
+  "accounts": [
+    {
+      "address": "AKnL4NNf3DGWZJS6cPknBuEGnVsV4A4m5tgebLHaRSZ9",
+      "owner": "11111111111111111111111111111111",
+      "lamports": 2000000000
+    },
+    {
+      "address": "3YDvYJMo5EeZhgHctbqJzr3CaEM2ms25VFb6tTsZ8xAE",
+      "owner": "11111111111111111111111111111111",
+      "lamports": 50000000
+    },
+    {
+      "address": "YMN9Qj5jPNp7j14VPcML1B6xGgcPWVZUGLFU3Mnyfaf",
+      "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+      "lamports": 3000000,
+      "data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+    },
+    {
+      "address": "CUREzfdu1VLX67FZLybRGDy6BfsfzBtn8Yt1pGH4Ye9x",
+      "owner": "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf",
+      "lamports": 5000000,
+      "data": "4HR5ukShT+ztSSjGKNHCxurpAziQWZVhKVknOlxj+TY2wUYUrIc30QAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAQAAAAAAAAAAAAAAAAAAAAGKiOPddAnxlf1S2y08ul1yymcJvx2UEhvzdIgBtA9vXP0BAAAAiojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wH"
+    },
+    {
+      "address": "2V3BwjfxHZA3qmWQ1VHseH9S349o1nCWvV82iw3Y6k9j",
+      "owner": "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf",
+      "lamports": 5000000,
+      "data": "Gl69u3SINSGqdqXSIpCT+vN42YR8a9yxZk7oF5wefed8GwHNMxIRgwEAAAAAAAAAAwAAAAAAAAAA/wEAAACKiOPddAnxlf1S2y08ul1yymcJvx2UEhvzdIgBtA9vXAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+    },
+    {
+      "address": "ETRkJE4YahygLCgjDykeMWqcLSLm3LYAVQTKk6wauoBN",
+      "owner": "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf",
+      "lamports": 10000000,
+      "data": "qPqiZFEOos+qdqXSIpCT+vN42YR8a9yxZk7oF5wefed8GwHNMxIRg4qI4910CfGV/VLbLTy6XXLKZwm/HZQSG/N0iAG0D29cAQAAAAAAAAD/AP0AAAAAAQEBBgAAACW2/bp7F+jDv8tc3E6y6LAdXSzMK3f6qQJrQ9qq+bIrsPwxfkzSCIaRVWaV1knE/XwHIdSJ9aRsS2FbXCz/VA8ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABt324ddloZPZy+FGzut5rBy0he1fWzeROoz1hX7/AKmMlyWPTiSJ8bs9ECkUjg2DC1oTmdr/EIQEjnvY2+n4WQEAAAAFBgAAAAABAAIDBAEAAAABAAAAAA=="
+    }
+  ],
+  "instructions": [
+    {
+      "program_id": "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf",
+      "accounts": [
+        {
+          "address": "CUREzfdu1VLX67FZLybRGDy6BfsfzBtn8Yt1pGH4Ye9x"
+        },
+        {
+          "address": "2V3BwjfxHZA3qmWQ1VHseH9S349o1nCWvV82iw3Y6k9j",
+          "writable": true
+        },
+        {
+          "address": "ETRkJE4YahygLCgjDykeMWqcLSLm3LYAVQTKk6wauoBN"
+        },
+        {
+          "address": "AKnL4NNf3DGWZJS6cPknBuEGnVsV4A4m5tgebLHaRSZ9",
+          "signer": true
+        },
+        {
+          "address": "3YDvYJMo5EeZhgHctbqJzr3CaEM2ms25VFb6tTsZ8xAE",
+          "writable": true
+        },
+        {
+          "address": "CusoAJW65vMCwCcUtQ9VhTdUAucxcLFams6QeWvhMHZG",
+          "writable": true
+        },
+        {
+          "address": "YMN9Qj5jPNp7j14VPcML1B6xGgcPWVZUGLFU3Mnyfaf"
+        },
+        {
+          "address": "11111111111111111111111111111111"
+        },
+        {
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+        }
+      ],
+      "data": "wgihV5mkGas="
+    },
+    {
+      "program_id": "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf",
+      "accounts": [
+        {
+          "address": "CUREzfdu1VLX67FZLybRGDy6BfsfzBtn8Yt1pGH4Ye9x"
+        },
+        {
+          "address": "2V3BwjfxHZA3qmWQ1VHseH9S349o1nCWvV82iw3Y6k9j",
+          "writable": true
+        },
+        {
+          "address": "ETRkJE4YahygLCgjDykeMWqcLSLm3LYAVQTKk6wauoBN",
+          "writable": true
+        },
+        {
+          "address": "AKnL4NNf3DGWZJS6cPknBuEGnVsV4A4m5tgebLHaRSZ9",
+          "writable": true
+        },
+        {
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "data": "xEe7sAIjqqU="
+    }
+  ]
+}

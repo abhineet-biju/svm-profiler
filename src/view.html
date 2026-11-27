@@ -408,7 +408,7 @@ function appendFrame(f) {
     for (const child of children.get(f.index) || []) appendFrame(child);
 }
 for (const root of children.get(null) || []) appendFrame(root);
-if (profile.frames.length) selectFrame(profile.frames.find(f => f.index === profile.outcome.failure_path?.at(-1)) || profile.frames[0]);
+if (profile.frames.length) selectFrame(profile.frames.find(f => f.index === (profile.outcome.failure_path?.at(-1) ?? profile.outcome.failed_instruction)) || profile.frames[0]);
 else $("frames").append(make("p","No invocations recorded.","empty"));
 $("sites-tab").addEventListener("click",() => selectTab("sites"));
 $("syscalls-tab").addEventListener("click",() => selectTab("syscalls"));

@@ -38,7 +38,7 @@ std::fs::write("swap.json", serde_json::to_vec_pretty(&fixture)?)?;
 
 Use a path dev-dependency on this checkout. `signed_transaction` is a `VersionedTransaction`. Capture expects the pinned runtime's standard feature, stake and fee configuration. It reports unsupported custom runtime settings. The fixture records the submitted message, signatures and account data. Signing keys stay in the test process.
 
-Node tests with `JSON.rawJSON` support using `litesvm@1.4.1` and `@solana/kit` can export a successful signed legacy transaction or a v0 transaction with static accounts. Import the adapter from this checkout, adjusting the path for your test.
+Node tests with `JSON.rawJSON` support using `litesvm@1.4.1` and `@solana/kit` can export a signed legacy transaction or a v0 transaction with static accounts, including supported program errors and pre-execution rejections. Import the adapter from this checkout, adjusting the path for your test.
 
 ```js
 import { writeFileSync } from 'node:fs';
@@ -49,7 +49,7 @@ const fixture = captureLiteSvmCandidate(svm, signedTransaction, 'swap', kit);
 writeFileSync('swap.json', JSON.stringify(fixture));
 ```
 
-The adapter records the original CU, logs, return data and visible account changes. A subsequent `profile` reports differences and returns exit code 2 if any recorded observation differs. The Node SDK omits rent epochs and some bank settings. Their assumed values are documented in the fixture. Rust capture supports v0 address lookups.
+The adapter records the exact transaction status, CU, logs and return data. Successful Node simulations also supply changed accounts. Failed Node simulations omit post-accounts, and the report marks that observation unavailable. A subsequent `profile` reports differences and returns exit code 2 if any recorded observation differs. The Node SDK omits rent epochs and some bank settings. Their assumed values are documented in the fixture. Rust capture supports v0 address lookups.
 
 ## Compare builds in CI
 
@@ -71,6 +71,8 @@ The pinned engine is **Agave 4.2.2, solana-sbpf 0.21.1 and LiteSVM 0.16.0**. One
 - **Inclusive CU** is the invocation's meter delta. **Self CU** subtracts its direct child invocations. A CPI syscall's self cost includes caller-side runtime charges. The child program's execution appears in its own frame.
 - **Guest CU** covers instruction steps that can be assigned from the execution trace and meter checkpoints. A failed syscall or VM fault can leave observed PCs after the last settled checkpoint. The report keeps their visit counts and leaves uncertain costs in the frame's runtime remainder. The enclosing invocation and transaction totals still come from the meter.
 - **Source coverage** counts CU with a matched file and line in the debug information. A phase carries the symbol that supports its label. Optimized code can assign several constraints to one derive location. Stripped callees retain their invocation costs, guest PCs and syscall charges.
+- A failed transaction can expose a chain of terminal CPI calls. The report follows a parent into a child only when the final observed guest step was a failed syscall and that child also failed. The remaining budget at entry and exit shows where a deep call ran out. An error before dispatch or during transaction post-processing may have no failed guest frame.
+- For an invocation that reached guest code, the report identifies its heap provisioning charge within runtime CU. A larger heap can cost CU each time a program is invoked, including nested calls.
 - A successful PDA search records its observed cost and derives its attempt count using the pinned runtime's per-round charge. Native builtins have invocation costs without guest source frames.
 
 These are execution CU for the supplied inputs. Elapsed validator CPU time, landing probability and the requested priority fee are different measurements.
@@ -88,6 +90,8 @@ These are execution CU for the supplied inputs. Elapsed validator CPU time, land
 The importer records missing sysvars, the Clock source, and assumptions about the historical runtime. Receipt verification compares the original signed wire to the supplied fixture and checks the recorded fields, including CU and balances. An unavailable field is marked unrecorded. Matching a receipt establishes agreement on those observations. The pinned runtime and a historical bank can still differ. [Helius account-history format](https://www.helius.dev/docs/rpc/historical-accounts) · [Solana transaction metadata](https://solana.com/docs/rpc/http/gettransaction)
 
 ## Reproduce the accuracy checks
+
+The [external protocol corpus](fixtures/protocols/README.md) covers Meteora DAMM v2, Squads v4, Solana Foundation Subscriptions and P-Token, including depth-four CPI, policy denial, fee and rollback checks, VM budget exhaustion, and enlarged heaps.
 
 The [AMM fixtures and build instructions](fixtures/amm/README.md) cover matched Anchor and Pinocchio release binaries. A separate stock Agave 4.2.2 validator reproduced both swap totals and their account effects.
 

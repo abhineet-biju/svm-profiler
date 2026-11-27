@@ -55,6 +55,8 @@ pub struct ObservationCheck {
 #[derive(Debug, PartialEq, Eq, Serialize)]
 pub struct Outcome {
     pub error: Option<String>,
+    pub transaction_error: Option<solana_transaction_error::TransactionError>,
+    pub signature: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub failed_instruction: Option<usize>,
     /// Invocation IDs linked by terminal, failed CPI calls, starting at the top-level instruction.
@@ -246,9 +248,9 @@ pub fn from_run(name: &str, run: Run, sidecars: &BTreeMap<String, Vec<u8>>) -> R
     let unattributed_cu = total
         .checked_sub(accounted)
         .with_context(|| format!("assigned {accounted} CU but transaction consumed {total}"))?;
-    let failed_instruction = match run.transaction_error {
+    let failed_instruction = match run.transaction_error.as_ref() {
         Some(solana_transaction_error::TransactionError::InstructionError(index, _)) => {
-            Some(usize::from(index))
+            Some(usize::from(*index))
         }
         _ => None,
     };
@@ -279,6 +281,8 @@ pub fn from_run(name: &str, run: Run, sidecars: &BTreeMap<String, Vec<u8>>) -> R
             .sum(),
         outcome: Outcome {
             error: run.error,
+            transaction_error: run.transaction_error,
+            signature: meta.signature.to_string(),
             failed_instruction,
             failure_path,
             fee: meta.fee,
@@ -398,7 +402,7 @@ fn attribute(
         .transpose()?;
     let heap_cu = meter
         .filter(|_| !frame.pcs.is_empty())
-        .map(|m| m.guest_heap_cost);
+        .and_then(|m| m.guest_heap_cost);
     if let (Some(heap), Some(runtime)) = (heap_cu, runtime_cu) {
         ensure!(
             heap <= runtime,
@@ -453,7 +457,7 @@ fn attribute(
         succeeded: meter.map(|m| m.succeeded),
         failure,
         last_pc: frame.pcs.last().copied(),
-        entry_remaining_cu: meter.map(|m| m.entry_remaining_cu),
+        entry_remaining_cu: meter.and_then(|m| m.entry_remaining_cu),
         inclusive_cu: meter.map(|m| m.inclusive_cu),
         exclusive_cu: own,
         guest_cu,

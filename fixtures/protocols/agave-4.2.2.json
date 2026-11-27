@@ -1,0 +1,2686 @@
+{
+  "validator": "solana-test-validator 4.2.2 (src:c9c6f328; feat:21b0d33a, client:Agave)",
+  "reports": [
+    {
+      "name": "Meteora DAMM v2 create position in disabled pool",
+      "slot": 440208008,
+      "signature": "XjTRn9awF9EKhWZJ715GW6EdknEZ2aFBmSysapY8geyoSkt9iTqxQLSwzBrATwE7AYLzwveiFdMD7JcNfcUc3pD",
+      "input_sha256": "afa7fa87a938080f6bd09ea864877fe9f79caffb81ee443ddf9b42e6e764bae0",
+      "program_sha256": {
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb": "495e9d7680dd555cb126a6a8e5464af5be9b01f02f2cd70634352722d22e3cad",
+        "cpamdpZCGKUy5JxQXB4dcpGPiikHawvSWAd6mEn1sGG": "ca7a32627e284798de74eab2c8c3fe5c904c02b282f93a3314d5ad5bc92e5a67"
+      },
+      "signed_wire_base64": "AhqAifKsTAn/4NEL6rxhvL2tG/RY0ytppJbdbd4arOTkvquxP02Lg1AyZriyAU65u9s1ff+gb8QuvD9YXIjHLQJCTG0Ye1qQwhSUxMe9Kx1ixvrbR/NY7oDdEy/0mSPSH13o5NcXEyWTGdjbmi0zUI06gINJbFx+HpKsagaoftkMAgAFCoqI4910CfGV/VLbLTy6XXLKZwm/HZQSG/N0iAG0D29cgTl3Dqh9F19Wo1Rmw0x+zMuNipG07jeiXfYPW4/Js5QLN9RESdtfeEJdMMVx05DMDB7G5D0KEPbR7luALThmgoO/ioUDOJF/1eH7ZAuYv6feWGyApa2w8sS0eITMEJgMwzPtn6DDIzevxu+mL+uvg5MwplCyYQPNy+KLgzjlO3gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAbd9uHudY/eGEJdvORszdq2GvxNg7kNJ/69+SjYoYv8CS0hNWV6FZwrh9S2anDbjpdSOJ/3aq8gbO0GOjj5Wu0qduezRGQKHPxZTIvK0KCRARysfdFWv4OoM/siCOt3rfLM1TWspfFzasgi3Qdz5NkvvYpZspQDUAKVqQEcc6nl/B2FWkce+8Qc5VqJKA9v7egnq7bUO/Q8/0s/9IHE0EABBwsAAQIEAwkABgUIBwgw18WZYMu0hQ==",
+      "signed_wire_sha256": "27bebbc1746d93ea893a9253baef1055ce83298bd13064bbe2e5cce9b98c0bc3",
+      "reference_error": {
+        "InstructionError": [
+          0,
+          {
+            "Custom": 6003
+          }
+        ]
+      },
+      "validator_error": {
+        "InstructionError": [
+          0,
+          {
+            "Custom": 6003
+          }
+        ]
+      },
+      "reference_cu": 34348,
+      "validator_cu": 34348,
+      "fee": 10000,
+      "unattributed_cu": 0,
+      "checks": {
+        "error": "match",
+        "compute_units": "match",
+        "logs": "match",
+        "fee": "match",
+        "pre_balances": "match",
+        "post_balances": "match",
+        "return_data": "unavailable",
+        "signed_wire": "match",
+        "inner_instructions": "match",
+        "inner_programs_and_depths": "match",
+        "invocations": "match",
+        "post_accounts": "match"
+      },
+      "passed": true,
+      "recorded_return_data": null,
+      "accounts_checked": 7,
+      "post_state_source": "confirmed account reads after signed transaction",
+      "stock_account_changes": {
+        "AKnL4NNf3DGWZJS6cPknBuEGnVsV4A4m5tgebLHaRSZ9": {
+          "lamports_delta": -10000,
+          "data_changed": false,
+          "created": false,
+          "closed": false
+        }
+      },
+      "genesis_differences": {},
+      "post_state_differences": {},
+      "frame_oracle": {
+        "frames": [
+          {
+            "index": 0,
+            "parent": null,
+            "program": "cpamdpZCGKUy5JxQXB4dcpGPiikHawvSWAd6mEn1sGG",
+            "depth": 1,
+            "entry_remaining_cu": 200000,
+            "inclusive_cu": 34348,
+            "exclusive_cu": 27946,
+            "succeeded": false,
+            "stock_vm_cu": 34348,
+            "stock_entry_cu": 200000,
+            "stock_inclusive_cu": 34348,
+            "stock_exclusive_cu": null,
+            "coverage": "VM log"
+          },
+          {
+            "index": 1,
+            "parent": 0,
+            "program": "11111111111111111111111111111111",
+            "depth": 2,
+            "entry_remaining_cu": 193471,
+            "inclusive_cu": 150,
+            "exclusive_cu": 150,
+            "succeeded": true,
+            "stock_vm_cu": null,
+            "stock_entry_cu": null,
+            "stock_inclusive_cu": null,
+            "stock_exclusive_cu": null,
+            "coverage": "no stock meter line"
+          },
+          {
+            "index": 2,
+            "parent": 0,
+            "program": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+            "depth": 2,
+            "entry_remaining_cu": 191674,
+            "inclusive_cu": 908,
+            "exclusive_cu": 908,
+            "succeeded": true,
+            "stock_vm_cu": 908,
+            "stock_entry_cu": 191674,
+            "stock_inclusive_cu": 908,
+            "stock_exclusive_cu": 908,
+            "coverage": "VM log"
+          },
+          {
+            "index": 3,
+            "parent": 0,
+            "program": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+            "depth": 2,
+            "entry_remaining_cu": 189303,
+            "inclusive_cu": 1001,
+            "exclusive_cu": 1001,
+            "succeeded": true,
+            "stock_vm_cu": 1001,
+            "stock_entry_cu": 189303,
+            "stock_inclusive_cu": 1001,
+            "stock_exclusive_cu": 1001,
+            "coverage": "VM log"
+          },
+          {
+            "index": 4,
+            "parent": 0,
+            "program": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+            "depth": 2,
+            "entry_remaining_cu": 186877,
+            "inclusive_cu": 1946,
+            "exclusive_cu": 1946,
+            "succeeded": true,
+            "stock_vm_cu": 1946,
+            "stock_entry_cu": 186877,
+            "stock_inclusive_cu": 1946,
+            "stock_exclusive_cu": 1946,
+            "coverage": "VM log"
+          },
+          {
+            "index": 5,
+            "parent": 0,
+            "program": "11111111111111111111111111111111",
+            "depth": 2,
+            "entry_remaining_cu": 177767,
+            "inclusive_cu": 150,
+            "exclusive_cu": 150,
+            "succeeded": true,
+            "stock_vm_cu": null,
+            "stock_entry_cu": null,
+            "stock_inclusive_cu": null,
+            "stock_exclusive_cu": null,
+            "coverage": "no stock meter line"
+          },
+          {
+            "index": 6,
+            "parent": 0,
+            "program": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+            "depth": 2,
+            "entry_remaining_cu": 176080,
+            "inclusive_cu": 2097,
+            "exclusive_cu": 2097,
+            "succeeded": true,
+            "stock_vm_cu": 2097,
+            "stock_entry_cu": 176080,
+            "stock_inclusive_cu": 2097,
+            "stock_exclusive_cu": 2097,
+            "coverage": "VM log"
+          },
+          {
+            "index": 7,
+            "parent": 0,
+            "program": "11111111111111111111111111111111",
+            "depth": 2,
+            "entry_remaining_cu": 168921,
+            "inclusive_cu": 150,
+            "exclusive_cu": 150,
+            "succeeded": true,
+            "stock_vm_cu": null,
+            "stock_entry_cu": null,
+            "stock_inclusive_cu": null,
+            "stock_exclusive_cu": null,
+            "coverage": "no stock meter line"
+          }
+        ],
+        "log_truncated": false,
+        "differences": [],
+        "unverified_tree_frames": [],
+        "entry_checked": 5,
+        "inclusive_checked": 5,
+        "exclusive_checked": 4,
+        "profile_frames": 8,
+        "largest_stock_entry_budget": 200000,
+        "requested_heap_bytes": 32768,
+        "own_heap_cu_per_vm": 0
+      },
+      "feature_differences": [],
+      "reference_clock": {
+        "epoch": 0,
+        "epoch_start_timestamp": 0,
+        "leader_schedule_epoch": 0,
+        "slot": 440208000,
+        "unix_timestamp": 0
+      },
+      "validator_clock_after_execution": {
+        "slot": 440208008,
+        "epoch_start_timestamp": 1795779097,
+        "epoch": 1019,
+        "leader_schedule_epoch": 1020,
+        "unix_timestamp": 1795779103
+      },
+      "different_sysvar_data_before_execution": [
+        "SysvarC1ock11111111111111111111111111111111",
+        "SysvarEpochRewards1111111111111111111111111",
+        "SysvarEpochSchedu1e111111111111111111111111",
+        "SysvarFees111111111111111111111111111111111",
+        "SysvarRecentB1ockHashes11111111111111111111",
+        "SysvarS1otHashes111111111111111111111111111",
+        "SysvarS1otHistory11111111111111111111111111",
+        "SysvarStakeHistory1111111111111111111111111"
+      ]
+    },
+    {
+      "name": "Meteora DAMM v2 create position",
+      "slot": 440208008,
+      "signature": "5TWh5YAwdiFbQECB5gRyMgpA3PaMSX92g9b1Z3n2m2UaHgvyekeLNmi6gQvmwxn3b81qQy3kWF9kpn4eVc1Qs8EV",
+      "input_sha256": "ff35220dda7700881eeb4ce8228a4a23aff85591e16654ed141b88f08328e24e",
+      "program_sha256": {
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb": "495e9d7680dd555cb126a6a8e5464af5be9b01f02f2cd70634352722d22e3cad",
+        "cpamdpZCGKUy5JxQXB4dcpGPiikHawvSWAd6mEn1sGG": "ca7a32627e284798de74eab2c8c3fe5c904c02b282f93a3314d5ad5bc92e5a67"
+      },
+      "signed_wire_base64": "At7uTPOTTyDR8WnWimIjb/igTzWzJpZ7g31ay88JiDkcleRbOV+NPsEg+kvFeZ7zSePNu3H9bUVj/fapY5FxNwqjHotZip85t2piggYvRg6LJQSzkZ2qpSprZmM7oAmyKA2crbnVntHkz12OzGPexmRYgHFu3RWuyO0qUojCvy0GAgAFCoqI4910CfGV/VLbLTy6XXLKZwm/HZQSG/N0iAG0D29cgTl3Dqh9F19Wo1Rmw0x+zMuNipG07jeiXfYPW4/Js5QLN9RESdtfeEJdMMVx05DMDB7G5D0KEPbR7luALThmgoO/ioUDOJF/1eH7ZAuYv6feWGyApa2w8sS0eITMEJgMwzPtn6DDIzevxu+mL+uvg5MwplCyYQPNy+KLgzjlO3gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAbd9uHudY/eGEJdvORszdq2GvxNg7kNJ/69+SjYoYv8CS0hNWV6FZwrh9S2anDbjpdSOJ/3aq8gbO0GOjj5Wu0qduezRGQKHPxZTIvK0KCRARysfdFWv4OoM/siCOt3rfLM1TWspfFzasgi3Qdz5NkvvYpZspQDUAKVqQEcc6nlkPgHsjOmLX4EckVfkU0KqX+op2Z+OBUJa2TTp8uk+G0BBwsAAQIEAwkABgUIBwgw18WZYMu0hQ==",
+      "signed_wire_sha256": "94136fcc7ec9359174d1535657a2ade4599d9a59d5363a92fbba612b16967ff9",
+      "reference_error": null,
+      "validator_error": null,
+      "reference_cu": 47520,
+      "validator_cu": 47520,
+      "fee": 10000,
+      "unattributed_cu": 0,
+      "checks": {
+        "error": "match",
+        "compute_units": "match",
+        "logs": "match",
+        "fee": "match",
+        "pre_balances": "match",
+        "post_balances": "match",
+        "return_data": "unavailable",
+        "signed_wire": "match",
+        "inner_instructions": "match",
+        "inner_programs_and_depths": "match",
+        "invocations": "match",
+        "post_accounts": "match"
+      },
+      "passed": true,
+      "recorded_return_data": null,
+      "accounts_checked": 7,
+      "post_state_source": "confirmed account reads after signed transaction",
+      "stock_account_changes": {
+        "knrtxikEimhwfb65GxVNKEVgEDsDsRehezqUpSxL6j3": {
+          "lamports_delta": 2039280,
+          "data_changed": true,
+          "created": true,
+          "closed": false
+        },
+        "9hSR6S7WPtxmTojgo6GG3k4yDPecgJY292j7xrsUGWBu": {
+          "lamports_delta": 4127280,
+          "data_changed": true,
+          "created": true,
+          "closed": false
+        },
+        "9sHotBrJgjacAtGfDwysMLSM2BkKiE2R9pGbLXfXNz5y": {
+          "lamports_delta": 3730560,
+          "data_changed": true,
+          "created": true,
+          "closed": false
+        },
+        "AKnL4NNf3DGWZJS6cPknBuEGnVsV4A4m5tgebLHaRSZ9": {
+          "lamports_delta": -9907120,
+          "data_changed": false,
+          "created": false,
+          "closed": false
+        },
+        "E8zRkDw3UdzRc8qVWmqyQ9MLj7jhgZDHSroYud5t25A7": {
+          "lamports_delta": 0,
+          "data_changed": true,
+          "created": false,
+          "closed": false
+        }
+      },
+      "genesis_differences": {},
+      "post_state_differences": {},
+      "frame_oracle": {
+        "frames": [
+          {
+            "index": 0,
+            "parent": null,
+            "program": "cpamdpZCGKUy5JxQXB4dcpGPiikHawvSWAd6mEn1sGG",
+            "depth": 1,
+            "entry_remaining_cu": 200000,
+            "inclusive_cu": 47520,
+            "exclusive_cu": 35393,
+            "succeeded": true,
+            "stock_vm_cu": 47520,
+            "stock_entry_cu": 200000,
+            "stock_inclusive_cu": 47520,
+            "stock_exclusive_cu": null,
+            "coverage": "VM log"
+          },
+          {
+            "index": 1,
+            "parent": 0,
+            "program": "11111111111111111111111111111111",
+            "depth": 2,
+            "entry_remaining_cu": 193471,
+            "inclusive_cu": 150,
+            "exclusive_cu": 150,
+            "succeeded": true,
+            "stock_vm_cu": null,
+            "stock_entry_cu": null,
+            "stock_inclusive_cu": null,
+            "stock_exclusive_cu": null,
+            "coverage": "no stock meter line"
+          },
+          {
+            "index": 2,
+            "parent": 0,
+            "program": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+            "depth": 2,
+            "entry_remaining_cu": 191674,
+            "inclusive_cu": 908,
+            "exclusive_cu": 908,
+            "succeeded": true,
+            "stock_vm_cu": 908,
+            "stock_entry_cu": 191674,
+            "stock_inclusive_cu": 908,
+            "stock_exclusive_cu": 908,
+            "coverage": "VM log"
+          },
+          {
+            "index": 3,
+            "parent": 0,
+            "program": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+            "depth": 2,
+            "entry_remaining_cu": 189303,
+            "inclusive_cu": 1001,
+            "exclusive_cu": 1001,
+            "succeeded": true,
+            "stock_vm_cu": 1001,
+            "stock_entry_cu": 189303,
+            "stock_inclusive_cu": 1001,
+            "stock_exclusive_cu": 1001,
+            "coverage": "VM log"
+          },
+          {
+            "index": 4,
+            "parent": 0,
+            "program": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+            "depth": 2,
+            "entry_remaining_cu": 186877,
+            "inclusive_cu": 1946,
+            "exclusive_cu": 1946,
+            "succeeded": true,
+            "stock_vm_cu": 1946,
+            "stock_entry_cu": 186877,
+            "stock_inclusive_cu": 1946,
+            "stock_exclusive_cu": 1946,
+            "coverage": "VM log"
+          },
+          {
+            "index": 5,
+            "parent": 0,
+            "program": "11111111111111111111111111111111",
+            "depth": 2,
+            "entry_remaining_cu": 177767,
+            "inclusive_cu": 150,
+            "exclusive_cu": 150,
+            "succeeded": true,
+            "stock_vm_cu": null,
+            "stock_entry_cu": null,
+            "stock_inclusive_cu": null,
+            "stock_exclusive_cu": null,
+            "coverage": "no stock meter line"
+          },
+          {
+            "index": 6,
+            "parent": 0,
+            "program": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+            "depth": 2,
+            "entry_remaining_cu": 176080,
+            "inclusive_cu": 2097,
+            "exclusive_cu": 2097,
+            "succeeded": true,
+            "stock_vm_cu": 2097,
+            "stock_entry_cu": 176080,
+            "stock_inclusive_cu": 2097,
+            "stock_exclusive_cu": 2097,
+            "coverage": "VM log"
+          },
+          {
+            "index": 7,
+            "parent": 0,
+            "program": "11111111111111111111111111111111",
+            "depth": 2,
+            "entry_remaining_cu": 168921,
+            "inclusive_cu": 150,
+            "exclusive_cu": 150,
+            "succeeded": true,
+            "stock_vm_cu": null,
+            "stock_entry_cu": null,
+            "stock_inclusive_cu": null,
+            "stock_exclusive_cu": null,
+            "coverage": "no stock meter line"
+          },
+          {
+            "index": 8,
+            "parent": 0,
+            "program": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+            "depth": 2,
+            "entry_remaining_cu": 165239,
+            "inclusive_cu": 3643,
+            "exclusive_cu": 3643,
+            "succeeded": true,
+            "stock_vm_cu": 3643,
+            "stock_entry_cu": 165239,
+            "stock_inclusive_cu": 3643,
+            "stock_exclusive_cu": 3643,
+            "coverage": "VM log"
+          },
+          {
+            "index": 9,
+            "parent": 0,
+            "program": "11111111111111111111111111111111",
+            "depth": 2,
+            "entry_remaining_cu": 159599,
+            "inclusive_cu": 150,
+            "exclusive_cu": 150,
+            "succeeded": true,
+            "stock_vm_cu": null,
+            "stock_entry_cu": null,
+            "stock_inclusive_cu": null,
+            "stock_exclusive_cu": null,
+            "coverage": "no stock meter line"
+          },
+          {
+            "index": 10,
+            "parent": 0,
+            "program": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+            "depth": 2,
+            "entry_remaining_cu": 157725,
+            "inclusive_cu": 1851,
+            "exclusive_cu": 1851,
+            "succeeded": true,
+            "stock_vm_cu": 1851,
+            "stock_entry_cu": 157725,
+            "stock_inclusive_cu": 1851,
+            "stock_exclusive_cu": 1851,
+            "coverage": "VM log"
+          },
+          {
+            "index": 11,
+            "parent": 0,
+            "program": "cpamdpZCGKUy5JxQXB4dcpGPiikHawvSWAd6mEn1sGG",
+            "depth": 2,
+            "entry_remaining_cu": 153276,
+            "inclusive_cu": 81,
+            "exclusive_cu": 81,
+            "succeeded": true,
+            "stock_vm_cu": 81,
+            "stock_entry_cu": 153276,
+            "stock_inclusive_cu": 81,
+            "stock_exclusive_cu": 81,
+            "coverage": "VM log"
+          }
+        ],
+        "log_truncated": false,
+        "differences": [],
+        "unverified_tree_frames": [],
+        "entry_checked": 8,
+        "inclusive_checked": 8,
+        "exclusive_checked": 7,
+        "profile_frames": 12,
+        "largest_stock_entry_budget": 200000,
+        "requested_heap_bytes": 32768,
+        "own_heap_cu_per_vm": 0
+      },
+      "feature_differences": [],
+      "reference_clock": {
+        "epoch": 0,
+        "epoch_start_timestamp": 0,
+        "leader_schedule_epoch": 0,
+        "slot": 440208000,
+        "unix_timestamp": 0
+      },
+      "validator_clock_after_execution": {
+        "slot": 440208008,
+        "epoch_start_timestamp": 1795779118,
+        "epoch": 1019,
+        "leader_schedule_epoch": 1020,
+        "unix_timestamp": 1795779124
+      },
+      "different_sysvar_data_before_execution": [
+        "SysvarC1ock11111111111111111111111111111111",
+        "SysvarEpochRewards1111111111111111111111111",
+        "SysvarEpochSchedu1e111111111111111111111111",
+        "SysvarFees111111111111111111111111111111111",
+        "SysvarRecentB1ockHashes11111111111111111111",
+        "SysvarS1otHashes111111111111111111111111111",
+        "SysvarS1otHistory11111111111111111111111111",
+        "SysvarStakeHistory1111111111111111111111111"
+      ]
+    },
+    {
+      "name": "Squads v4 subscription transfer with hook denial",
+      "slot": 440208007,
+      "signature": "G9pqKmN41b3npaGfWDKLUDfgiEhnSU78Kz466Wx3x47DHHCQBuY9jz6fSgMdNsQk7JKQ4HNjJYAMJkDQd55ju4y",
+      "input_sha256": "ac3102c96e7e4ab65265f3ff7ac0595ce5b6318efd6f5ea86dceb43da8e41fc3",
+      "program_sha256": {
+        "3qbR1eZRqXUWroWKKYhbDmR3FfqTHfqSU8zZSxtANzYh": "a255b079d07569d5169baeb1637ca3bb6395fa537fe5e0ceed017ec2292f0988",
+        "De1egAFMkMWZSN5rYXRj9CAdheBamobVNubTsi9avR44": "c9f207953dbebc301dc13c127195218c265b1edf7ed745edc512bea5481dbf24",
+        "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf": "6378ea286aa4f9a9766f8ae38f7fbc56d9e05846d2e9ce84cc80b6b31e373a48",
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb": "495e9d7680dd555cb126a6a8e5464af5be9b01f02f2cd70634352722d22e3cad"
+      },
+      "signed_wire_base64": "AQ0RD0NXZlKV7lov8rC2FyFYCqOv5cH/z6b+S7Oa8otlu9g4L3h1ud0CVdikRhzxn95ocLUY5LnYAYurNctHMgYBAAoTiojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAACkfrsadheKhdPaziiFBEePh0mXwCpnuJxLheA5RYKbKErl9Fkh/WQg3/NWXxNtF0O6wEcfLYOOMH7ZPj+RcvcHHxPnEgQikPDQEHfNCVfEsEIaubHJ3+UirsVx7ZaOmFuL/7iIR3dd5EEYd0Ac0UHxCt5eHCYVFnvQl0LR4rtin5dfdDLROp5GIhPjtKbV5ERmzwJLbPpatcQyTvelrlcwZUDjrufzZbMpW4KqvMRqnNuUCiJVtvGnJjzNsbH7QMUugu+zzxEXQxcxtCwW6/f8+Tho0HCNeBm1Xuygd/BaPmMXv+qG3ebKanz1iQCNs2HR/yrFPxdyOWmG9msAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABkHB7w+8lvcmO11y3DWHIsQbcJI2O9h4dHbHKQAaBxM5H4iNouLFVXsiHrwku/H77tmyj9S+/aNSsnLeoBt324e51j94YQl285GzN2rYa/E2DuQ0n/r35KNihi/wVwra/tLq4rXsesFhvdGkUijTBkNsFQ4wTyHAiwPk4yiIEXknj2ja1beF70Wi0WqIhsxDehb2oq6FegbAPuoWCKioqKioqKioqKioqKioqKioqKioqKioqKioqKioqKiqqdqXSIpCT+vN42YR8a9yxZk7oF5wefed8GwHNMxIRg7vHd6+6aPASPsDE0bfuiW6TAckpxVoGupUYIVgljBWp3UdIqO+dAOmoXZ7vHuQRKcm3tc9lzCNV4qqOtZJaBr0heyF6WdyJMl0MBRKjAktRRzZbiWaLQU5Hp3J1CX+8yQILExACBwAAAwgGBAEFCgwOEQ8NCRIIwgihV5mkGasLBRACBwAJCMRHu7ACI6ql",
+      "signed_wire_sha256": "8947177c02c36fe7325e561dae593720ae762d680b25170d319547db94d9fe10",
+      "reference_error": {
+        "InstructionError": [
+          0,
+          "InvalidAccountOwner"
+        ]
+      },
+      "validator_error": {
+        "InstructionError": [
+          0,
+          "InvalidAccountOwner"
+        ]
+      },
+      "reference_cu": 51214,
+      "validator_cu": 51214,
+      "fee": 5000,
+      "unattributed_cu": 0,
+      "checks": {
+        "error": "match",
+        "compute_units": "match",
+        "logs": "match",
+        "fee": "match",
+        "pre_balances": "match",
+        "post_balances": "match",
+        "return_data": "unavailable",
+        "signed_wire": "match",
+        "inner_instructions": "match",
+        "inner_programs_and_depths": "match",
+        "invocations": "match",
+        "post_accounts": "match"
+      },
+      "passed": true,
+      "recorded_return_data": null,
+      "accounts_checked": 14,
+      "post_state_source": "confirmed account reads after signed transaction",
+      "stock_account_changes": {
+        "AKnL4NNf3DGWZJS6cPknBuEGnVsV4A4m5tgebLHaRSZ9": {
+          "lamports_delta": -5000,
+          "data_changed": false,
+          "created": false,
+          "closed": false
+        }
+      },
+      "genesis_differences": {},
+      "post_state_differences": {},
+      "frame_oracle": {
+        "frames": [
+          {
+            "index": 0,
+            "parent": null,
+            "program": "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf",
+            "depth": 1,
+            "entry_remaining_cu": 400000,
+            "inclusive_cu": 51214,
+            "exclusive_cu": 20770,
+            "succeeded": false,
+            "stock_vm_cu": 51214,
+            "stock_entry_cu": 400000,
+            "stock_inclusive_cu": 51214,
+            "stock_exclusive_cu": 20770,
+            "coverage": "VM log"
+          },
+          {
+            "index": 2,
+            "parent": 0,
+            "program": "De1egAFMkMWZSN5rYXRj9CAdheBamobVNubTsi9avR44",
+            "depth": 2,
+            "entry_remaining_cu": 379230,
+            "inclusive_cu": 30444,
+            "exclusive_cu": 7401,
+            "succeeded": false,
+            "stock_vm_cu": 30444,
+            "stock_entry_cu": 379230,
+            "stock_inclusive_cu": 30444,
+            "stock_exclusive_cu": null,
+            "coverage": "VM log"
+          },
+          {
+            "index": 3,
+            "parent": 2,
+            "program": "11111111111111111111111111111111",
+            "depth": 3,
+            "entry_remaining_cu": 373771,
+            "inclusive_cu": 150,
+            "exclusive_cu": 150,
+            "succeeded": true,
+            "stock_vm_cu": null,
+            "stock_entry_cu": null,
+            "stock_inclusive_cu": null,
+            "stock_exclusive_cu": null,
+            "coverage": "no stock meter line"
+          },
+          {
+            "index": 4,
+            "parent": 2,
+            "program": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+            "depth": 3,
+            "entry_remaining_cu": 371679,
+            "inclusive_cu": 22893,
+            "exclusive_cu": 22729,
+            "succeeded": false,
+            "stock_vm_cu": 22893,
+            "stock_entry_cu": 371679,
+            "stock_inclusive_cu": 22893,
+            "stock_exclusive_cu": 22729,
+            "coverage": "VM log"
+          },
+          {
+            "index": 5,
+            "parent": 4,
+            "program": "3qbR1eZRqXUWroWKKYhbDmR3FfqTHfqSU8zZSxtANzYh",
+            "depth": 4,
+            "entry_remaining_cu": 348950,
+            "inclusive_cu": 164,
+            "exclusive_cu": 164,
+            "succeeded": false,
+            "stock_vm_cu": 164,
+            "stock_entry_cu": 348950,
+            "stock_inclusive_cu": 164,
+            "stock_exclusive_cu": 164,
+            "coverage": "VM log"
+          }
+        ],
+        "log_truncated": false,
+        "differences": [],
+        "unverified_tree_frames": [],
+        "entry_checked": 4,
+        "inclusive_checked": 4,
+        "exclusive_checked": 3,
+        "profile_frames": 5,
+        "largest_stock_entry_budget": 400000,
+        "requested_heap_bytes": 32768,
+        "own_heap_cu_per_vm": 0
+      },
+      "feature_differences": [],
+      "reference_clock": {
+        "epoch": 0,
+        "epoch_start_timestamp": 0,
+        "leader_schedule_epoch": 0,
+        "slot": 440208000,
+        "unix_timestamp": 0
+      },
+      "validator_clock_after_execution": {
+        "slot": 440208007,
+        "epoch_start_timestamp": 1795779140,
+        "epoch": 1019,
+        "leader_schedule_epoch": 1020,
+        "unix_timestamp": 1795779145
+      },
+      "different_sysvar_data_before_execution": [
+        "SysvarC1ock11111111111111111111111111111111",
+        "SysvarEpochRewards1111111111111111111111111",
+        "SysvarEpochSchedu1e111111111111111111111111",
+        "SysvarFees111111111111111111111111111111111",
+        "SysvarRecentB1ockHashes11111111111111111111",
+        "SysvarS1otHashes111111111111111111111111111",
+        "SysvarS1otHistory11111111111111111111111111",
+        "SysvarStakeHistory1111111111111111111111111"
+      ]
+    },
+    {
+      "name": "Squads v4 subscription transfer with hook success",
+      "slot": 440208006,
+      "signature": "3cZ3c8Hi6Ne5m4ZYaALShyU2nxKNNPEh7waM82S1CQmtBfbfefbtdxheSniGjrGhxdH3oW3yXwSh4Ha3qZUU4KLm",
+      "input_sha256": "e16d66c8ba3bb2203a280a28c1d7c95555974c07f6044dc996484da8e1044991",
+      "program_sha256": {
+        "3qbR1eZRqXUWroWKKYhbDmR3FfqTHfqSU8zZSxtANzYh": "a255b079d07569d5169baeb1637ca3bb6395fa537fe5e0ceed017ec2292f0988",
+        "De1egAFMkMWZSN5rYXRj9CAdheBamobVNubTsi9avR44": "c9f207953dbebc301dc13c127195218c265b1edf7ed745edc512bea5481dbf24",
+        "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf": "6378ea286aa4f9a9766f8ae38f7fbc56d9e05846d2e9ce84cc80b6b31e373a48",
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb": "495e9d7680dd555cb126a6a8e5464af5be9b01f02f2cd70634352722d22e3cad"
+      },
+      "signed_wire_base64": "AYKxcHNX3c8mGTeUToQ4lj0H83zUPT771oo405prFqa+9obvIhO9l0qzFjlEmWB5NSj52+sz+JhmZ59/efSX3AoBAAoTiojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAACkfrsadheKhdPaziiFBEePh0mXwCpnuJxLheA5RYKbKErl9Fkh/WQg3/NWXxNtF0O6wEcfLYOOMH7ZPj+RcvcHHxPnEgQikPDQEHfNCVfEsEIaubHJ3+UirsVx7ZaOmFuL/7iIR3dd5EEYd0Ac0UHxCt5eHCYVFnvQl0LR4rtin5dfdDLROp5GIhPjtKbV5ERmzwJLbPpatcQyTvelrlcwZUDjrufzZbMpW4KqvMRqnNuUCiJVtvGnJjzNsbH7QMUugu+zzxEXQxcxtCwW6/f8+Tho0HCNeBm1Xuygd/BaPmMXv+qG3ebKanz1iQCNs2HR/yrFPxdyOWmG9msAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABkHB7w+8lvcmO11y3DWHIsQbcJI2O9h4dHbHKQAaBxM5H4iNouLFVXsiHrwku/H77tmyj9S+/aNSsnLeoBt324e51j94YQl285GzN2rYa/E2DuQ0n/r35KNihi/wVwra/tLq4rXsesFhvdGkUijTBkNsFQ4wTyHAiwPk4yiIEXknj2ja1beF70Wi0WqIhsxDehb2oq6FegbAPuoWCKioqKioqKioqKioqKioqKioqKioqKioqKioqKioqKiqqdqXSIpCT+vN42YR8a9yxZk7oF5wefed8GwHNMxIRg7vHd6+6aPASPsDE0bfuiW6TAckpxVoGupUYIVgljBWp3UdIqO+dAOmoXZ7vHuQRKcm3tc9lzCNV4qqOtZJaBr35NPrY/bVXSbHtLZomb5HE9RqeysjX/T9M1IN9QJPOLwILExACBwAAAwgGBAEFCgwOEQ8NCRIIwgihV5mkGasLBRACBwAJCMRHu7ACI6ql",
+      "signed_wire_sha256": "3d48bfece3543eb166bb482bd519f3f698905c926149ce1f6fce90a9af273650",
+      "reference_error": null,
+      "validator_error": null,
+      "reference_cu": 63187,
+      "validator_cu": 63187,
+      "fee": 5000,
+      "unattributed_cu": 0,
+      "checks": {
+        "error": "match",
+        "compute_units": "match",
+        "logs": "match",
+        "fee": "match",
+        "pre_balances": "match",
+        "post_balances": "match",
+        "return_data": "unavailable",
+        "signed_wire": "match",
+        "inner_instructions": "match",
+        "inner_programs_and_depths": "match",
+        "invocations": "match",
+        "post_accounts": "match"
+      },
+      "passed": true,
+      "recorded_return_data": null,
+      "accounts_checked": 14,
+      "post_state_source": "confirmed account reads after signed transaction",
+      "stock_account_changes": {
+        "1117mWrzzrZr312ebPDHu8tbfMwFNvCvMbr6WepCNG": {
+          "lamports_delta": 0,
+          "data_changed": true,
+          "created": false,
+          "closed": false
+        },
+        "2V3BwjfxHZA3qmWQ1VHseH9S349o1nCWvV82iw3Y6k9j": {
+          "lamports_delta": -5000000,
+          "data_changed": true,
+          "created": false,
+          "closed": true
+        },
+        "5hTRhNeD71LkQTdfAev2KunmPQE6Jf4ZfFM4eesQwt3w": {
+          "lamports_delta": 0,
+          "data_changed": true,
+          "created": false,
+          "closed": false
+        },
+        "75DKqvBUErXhSMy6avx3wEoyG1AnkuWycbNTd1hmMDy8": {
+          "lamports_delta": 0,
+          "data_changed": true,
+          "created": false,
+          "closed": false
+        },
+        "AKnL4NNf3DGWZJS6cPknBuEGnVsV4A4m5tgebLHaRSZ9": {
+          "lamports_delta": 14995000,
+          "data_changed": false,
+          "created": false,
+          "closed": false
+        },
+        "B9N6DvLtdjJBXvKK7r6qDifGYXXKS8cTVg72eLrHHUey": {
+          "lamports_delta": 0,
+          "data_changed": true,
+          "created": false,
+          "closed": false
+        },
+        "ETRkJE4YahygLCgjDykeMWqcLSLm3LYAVQTKk6wauoBN": {
+          "lamports_delta": -10000000,
+          "data_changed": true,
+          "created": false,
+          "closed": true
+        }
+      },
+      "genesis_differences": {},
+      "post_state_differences": {},
+      "frame_oracle": {
+        "frames": [
+          {
+            "index": 0,
+            "parent": null,
+            "program": "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf",
+            "depth": 1,
+            "entry_remaining_cu": 400000,
+            "inclusive_cu": 55315,
+            "exclusive_cu": 22493,
+            "succeeded": true,
+            "stock_vm_cu": 55315,
+            "stock_entry_cu": 400000,
+            "stock_inclusive_cu": 55315,
+            "stock_exclusive_cu": 22493,
+            "coverage": "VM log"
+          },
+          {
+            "index": 2,
+            "parent": 0,
+            "program": "De1egAFMkMWZSN5rYXRj9CAdheBamobVNubTsi9avR44",
+            "depth": 2,
+            "entry_remaining_cu": 379230,
+            "inclusive_cu": 32822,
+            "exclusive_cu": 8805,
+            "succeeded": true,
+            "stock_vm_cu": 32822,
+            "stock_entry_cu": 379230,
+            "stock_inclusive_cu": 32822,
+            "stock_exclusive_cu": null,
+            "coverage": "VM log"
+          },
+          {
+            "index": 3,
+            "parent": 2,
+            "program": "11111111111111111111111111111111",
+            "depth": 3,
+            "entry_remaining_cu": 373771,
+            "inclusive_cu": 150,
+            "exclusive_cu": 150,
+            "succeeded": true,
+            "stock_vm_cu": null,
+            "stock_entry_cu": null,
+            "stock_inclusive_cu": null,
+            "stock_exclusive_cu": null,
+            "coverage": "no stock meter line"
+          },
+          {
+            "index": 4,
+            "parent": 2,
+            "program": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+            "depth": 3,
+            "entry_remaining_cu": 371679,
+            "inclusive_cu": 23740,
+            "exclusive_cu": 23562,
+            "succeeded": true,
+            "stock_vm_cu": 23740,
+            "stock_entry_cu": 371679,
+            "stock_inclusive_cu": 23740,
+            "stock_exclusive_cu": 23562,
+            "coverage": "VM log"
+          },
+          {
+            "index": 5,
+            "parent": 4,
+            "program": "3qbR1eZRqXUWroWKKYhbDmR3FfqTHfqSU8zZSxtANzYh",
+            "depth": 4,
+            "entry_remaining_cu": 348950,
+            "inclusive_cu": 178,
+            "exclusive_cu": 178,
+            "succeeded": true,
+            "stock_vm_cu": 178,
+            "stock_entry_cu": 348950,
+            "stock_inclusive_cu": 178,
+            "stock_exclusive_cu": 178,
+            "coverage": "VM log"
+          },
+          {
+            "index": 6,
+            "parent": 2,
+            "program": "De1egAFMkMWZSN5rYXRj9CAdheBamobVNubTsi9avR44",
+            "depth": 3,
+            "entry_remaining_cu": 346555,
+            "inclusive_cu": 127,
+            "exclusive_cu": 127,
+            "succeeded": true,
+            "stock_vm_cu": 127,
+            "stock_entry_cu": 346555,
+            "stock_inclusive_cu": 127,
+            "stock_exclusive_cu": 127,
+            "coverage": "VM log"
+          },
+          {
+            "index": 1,
+            "parent": null,
+            "program": "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf",
+            "depth": 1,
+            "entry_remaining_cu": 344685,
+            "inclusive_cu": 7872,
+            "exclusive_cu": 7872,
+            "succeeded": true,
+            "stock_vm_cu": 7872,
+            "stock_entry_cu": 344685,
+            "stock_inclusive_cu": 7872,
+            "stock_exclusive_cu": 7872,
+            "coverage": "VM log"
+          }
+        ],
+        "log_truncated": false,
+        "differences": [],
+        "unverified_tree_frames": [],
+        "entry_checked": 6,
+        "inclusive_checked": 6,
+        "exclusive_checked": 5,
+        "profile_frames": 7,
+        "largest_stock_entry_budget": 400000,
+        "requested_heap_bytes": 32768,
+        "own_heap_cu_per_vm": 0
+      },
+      "feature_differences": [],
+      "reference_clock": {
+        "epoch": 0,
+        "epoch_start_timestamp": 0,
+        "leader_schedule_epoch": 0,
+        "slot": 440208000,
+        "unix_timestamp": 0
+      },
+      "validator_clock_after_execution": {
+        "slot": 440208006,
+        "epoch_start_timestamp": 1795779160,
+        "epoch": 1019,
+        "leader_schedule_epoch": 1020,
+        "unix_timestamp": 1795779165
+      },
+      "different_sysvar_data_before_execution": [
+        "SysvarC1ock11111111111111111111111111111111",
+        "SysvarEpochRewards1111111111111111111111111",
+        "SysvarEpochSchedu1e111111111111111111111111",
+        "SysvarFees111111111111111111111111111111111",
+        "SysvarRecentB1ockHashes11111111111111111111",
+        "SysvarS1otHashes111111111111111111111111111",
+        "SysvarS1otHistory11111111111111111111111111",
+        "SysvarStakeHistory1111111111111111111111111"
+      ]
+    },
+    {
+      "name": "Squads v4 execute ATA proposal with insufficient vault funds",
+      "slot": 440208006,
+      "signature": "cjmDLjSkzLWJJL8bJPw2SCT1hZ8FxyeC7FCZpjBti7vLxiGbMSerCsmqLsKxuENgWCtfeCt6fe4wvpjrbM7MSoJ",
+      "input_sha256": "48ffe5953f8e459443941a883ba7187f67f9a5a47b014025f464b369c1b50eff",
+      "program_sha256": {
+        "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL": "6804554e69fd3a58caa191dc4a58f4c67223d30ca28ab8987f39fc18d2f7374d",
+        "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf": "6378ea286aa4f9a9766f8ae38f7fbc56d9e05846d2e9ce84cc80b6b31e373a48",
+        "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA": "53e587eee80c786bcfba1450397d92179a0f01def776d19fb4ddf690d64431cc"
+      },
+      "signed_wire_base64": "AR7Rh4qu2WxmvgPOlROYl4ST5eU/usnGKhLnxFfCzrPyPZRtMBQLSeBcCifvtfvRmgZ/7NqRHfCV/n3fCBFvWAEBAAYLiojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wWCmyhK5fRZIf1kIN/zVl8TbRdDusBHHy2DjjB+2T4/iW2/bp7F+jDv8tc3E6y6LAdXSzMK3f6qQJrQ9qq+bIrsPwxfkzSCIaRVWaV1knE/XwHIdSJ9aRsS2FbXCz/VA/H7QMUugu+zzxEXQxcxtCwW6/f8+Tho0HCNeBm1XuygQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABoHEzkfiI2i4sVVeyIevCS78fvu2bKP1L79o1Kyct6gG3fbh12Whk9nL4UbO63msHLSF7V9bN5E6jPWFfv8AqQgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIjJclj04kifG7PRApFI4NgwtaE5na/xCEBI572Nvp+FmqdqXSIpCT+vN42YR8a9yxZk7oF5wefed8GwHNMxIRg8GL6zxON02HRuOOYSF2EN3xn+4K+9Dtj1nBqPFpI1KLAgYKCgEEAAIDCAUHCQjCCKFXmaQZqwYFCgEEAAUIxEe7sAIjqqU=",
+      "signed_wire_sha256": "cb15b8c215d80262ad398ded564a15424f3080f87e6d2056e2d97075fd01869f",
+      "reference_error": {
+        "InstructionError": [
+          0,
+          {
+            "Custom": 1
+          }
+        ]
+      },
+      "validator_error": {
+        "InstructionError": [
+          0,
+          {
+            "Custom": 1
+          }
+        ]
+      },
+      "reference_cu": 25220,
+      "validator_cu": 25220,
+      "fee": 5000,
+      "unattributed_cu": 0,
+      "checks": {
+        "error": "match",
+        "compute_units": "match",
+        "logs": "match",
+        "fee": "match",
+        "pre_balances": "match",
+        "post_balances": "match",
+        "return_data": "unavailable",
+        "signed_wire": "match",
+        "inner_instructions": "match",
+        "inner_programs_and_depths": "match",
+        "invocations": "match",
+        "post_accounts": "match"
+      },
+      "passed": true,
+      "recorded_return_data": null,
+      "accounts_checked": 7,
+      "post_state_source": "confirmed account reads after signed transaction",
+      "stock_account_changes": {
+        "AKnL4NNf3DGWZJS6cPknBuEGnVsV4A4m5tgebLHaRSZ9": {
+          "lamports_delta": -5000,
+          "data_changed": false,
+          "created": false,
+          "closed": false
+        }
+      },
+      "genesis_differences": {},
+      "post_state_differences": {},
+      "frame_oracle": {
+        "frames": [
+          {
+            "index": 0,
+            "parent": null,
+            "program": "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf",
+            "depth": 1,
+            "entry_remaining_cu": 400000,
+            "inclusive_cu": 25220,
+            "exclusive_cu": 15241,
+            "succeeded": false,
+            "stock_vm_cu": 25220,
+            "stock_entry_cu": 400000,
+            "stock_inclusive_cu": 25220,
+            "stock_exclusive_cu": 15241,
+            "coverage": "VM log"
+          },
+          {
+            "index": 2,
+            "parent": 0,
+            "program": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+            "depth": 2,
+            "entry_remaining_cu": 384759,
+            "inclusive_cu": 9979,
+            "exclusive_cu": 9646,
+            "succeeded": false,
+            "stock_vm_cu": 9979,
+            "stock_entry_cu": 384759,
+            "stock_inclusive_cu": 9979,
+            "stock_exclusive_cu": null,
+            "coverage": "VM log"
+          },
+          {
+            "index": 3,
+            "parent": 2,
+            "program": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+            "depth": 3,
+            "entry_remaining_cu": 377908,
+            "inclusive_cu": 183,
+            "exclusive_cu": 183,
+            "succeeded": true,
+            "stock_vm_cu": 183,
+            "stock_entry_cu": 377908,
+            "stock_inclusive_cu": 183,
+            "stock_exclusive_cu": 183,
+            "coverage": "VM log"
+          },
+          {
+            "index": 4,
+            "parent": 2,
+            "program": "11111111111111111111111111111111",
+            "depth": 3,
+            "entry_remaining_cu": 374930,
+            "inclusive_cu": 150,
+            "exclusive_cu": 150,
+            "succeeded": false,
+            "stock_vm_cu": null,
+            "stock_entry_cu": null,
+            "stock_inclusive_cu": null,
+            "stock_exclusive_cu": null,
+            "coverage": "no stock meter line"
+          }
+        ],
+        "log_truncated": false,
+        "differences": [],
+        "unverified_tree_frames": [],
+        "entry_checked": 3,
+        "inclusive_checked": 3,
+        "exclusive_checked": 2,
+        "profile_frames": 4,
+        "largest_stock_entry_budget": 400000,
+        "requested_heap_bytes": 32768,
+        "own_heap_cu_per_vm": 0
+      },
+      "feature_differences": [],
+      "reference_clock": {
+        "epoch": 0,
+        "epoch_start_timestamp": 0,
+        "leader_schedule_epoch": 0,
+        "slot": 440208000,
+        "unix_timestamp": 0
+      },
+      "validator_clock_after_execution": {
+        "slot": 440208006,
+        "epoch_start_timestamp": 1795779180,
+        "epoch": 1019,
+        "leader_schedule_epoch": 1020,
+        "unix_timestamp": 1795779185
+      },
+      "different_sysvar_data_before_execution": [
+        "SysvarC1ock11111111111111111111111111111111",
+        "SysvarEpochRewards1111111111111111111111111",
+        "SysvarEpochSchedu1e111111111111111111111111",
+        "SysvarFees111111111111111111111111111111111",
+        "SysvarRecentB1ockHashes11111111111111111111",
+        "SysvarS1otHashes111111111111111111111111111",
+        "SysvarS1otHistory11111111111111111111111111",
+        "SysvarStakeHistory1111111111111111111111111"
+      ]
+    },
+    {
+      "name": "Squads v4 execute ATA proposal and reclaim rent",
+      "slot": 440208006,
+      "signature": "5JmoXJTvJp2KtACk3zpqK22UAJDNGdJm4LcWQbN4LyYYmGPAWVW2c32YCPDQDSWfSLqLmxMXQtUXy8Yt4tD3zhf8",
+      "input_sha256": "a002eaa49f4d9ffa0fdfb9115e51576afeb1b8d2f0ba63785f6b82c8a6bb2b1a",
+      "program_sha256": {
+        "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL": "6804554e69fd3a58caa191dc4a58f4c67223d30ca28ab8987f39fc18d2f7374d",
+        "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf": "6378ea286aa4f9a9766f8ae38f7fbc56d9e05846d2e9ce84cc80b6b31e373a48",
+        "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA": "53e587eee80c786bcfba1450397d92179a0f01def776d19fb4ddf690d64431cc"
+      },
+      "signed_wire_base64": "Addk74f1OoH/+W2hkCEG7Cc2deWSa1Nx0KhxP6rSbDgpNqedt7lT8rvssLZoN1/2f2uNBRwYHOpX0qZSbHGsWgsBAAYLiojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wWCmyhK5fRZIf1kIN/zVl8TbRdDusBHHy2DjjB+2T4/iW2/bp7F+jDv8tc3E6y6LAdXSzMK3f6qQJrQ9qq+bIrsPwxfkzSCIaRVWaV1knE/XwHIdSJ9aRsS2FbXCz/VA/H7QMUugu+zzxEXQxcxtCwW6/f8+Tho0HCNeBm1XuygQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABoHEzkfiI2i4sVVeyIevCS78fvu2bKP1L79o1Kyct6gG3fbh12Whk9nL4UbO63msHLSF7V9bN5E6jPWFfv8AqQgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIjJclj04kifG7PRApFI4NgwtaE5na/xCEBI572Nvp+FmqdqXSIpCT+vN42YR8a9yxZk7oF5wefed8GwHNMxIRgwrS0ESpR/XTI9vmQo8OzqM655bsIT2OUkUqsDu7PYqWAgYKCgEEAAIDCAUHCQjCCKFXmaQZqwYFCgEEAAUIxEe7sAIjqqU=",
+      "signed_wire_sha256": "314ff34757ca6d6f3398cbb349716f8e67111bb8e98daeccc1240aaad3b912f9",
+      "reference_error": null,
+      "validator_error": null,
+      "reference_cu": 38806,
+      "validator_cu": 38806,
+      "fee": 5000,
+      "unattributed_cu": 0,
+      "checks": {
+        "error": "match",
+        "compute_units": "match",
+        "logs": "match",
+        "fee": "match",
+        "pre_balances": "match",
+        "post_balances": "match",
+        "return_data": "unavailable",
+        "signed_wire": "match",
+        "inner_instructions": "match",
+        "inner_programs_and_depths": "match",
+        "invocations": "match",
+        "post_accounts": "match"
+      },
+      "passed": true,
+      "recorded_return_data": null,
+      "accounts_checked": 7,
+      "post_state_source": "confirmed account reads after signed transaction",
+      "stock_account_changes": {
+        "2V3BwjfxHZA3qmWQ1VHseH9S349o1nCWvV82iw3Y6k9j": {
+          "lamports_delta": -5000000,
+          "data_changed": true,
+          "created": false,
+          "closed": true
+        },
+        "3YDvYJMo5EeZhgHctbqJzr3CaEM2ms25VFb6tTsZ8xAE": {
+          "lamports_delta": -2039280,
+          "data_changed": false,
+          "created": false,
+          "closed": false
+        },
+        "AKnL4NNf3DGWZJS6cPknBuEGnVsV4A4m5tgebLHaRSZ9": {
+          "lamports_delta": 14995000,
+          "data_changed": false,
+          "created": false,
+          "closed": false
+        },
+        "CusoAJW65vMCwCcUtQ9VhTdUAucxcLFams6QeWvhMHZG": {
+          "lamports_delta": 2039280,
+          "data_changed": true,
+          "created": true,
+          "closed": false
+        },
+        "ETRkJE4YahygLCgjDykeMWqcLSLm3LYAVQTKk6wauoBN": {
+          "lamports_delta": -10000000,
+          "data_changed": true,
+          "created": false,
+          "closed": true
+        }
+      },
+      "genesis_differences": {},
+      "post_state_differences": {},
+      "frame_oracle": {
+        "frames": [
+          {
+            "index": 0,
+            "parent": null,
+            "program": "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf",
+            "depth": 1,
+            "entry_remaining_cu": 400000,
+            "inclusive_cu": 31417,
+            "exclusive_cu": 16493,
+            "succeeded": true,
+            "stock_vm_cu": 31417,
+            "stock_entry_cu": 400000,
+            "stock_inclusive_cu": 31417,
+            "stock_exclusive_cu": 16493,
+            "coverage": "VM log"
+          },
+          {
+            "index": 2,
+            "parent": 0,
+            "program": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+            "depth": 2,
+            "entry_remaining_cu": 384759,
+            "inclusive_cu": 14924,
+            "exclusive_cu": 14318,
+            "succeeded": true,
+            "stock_vm_cu": 14924,
+            "stock_entry_cu": 384759,
+            "stock_inclusive_cu": 14924,
+            "stock_exclusive_cu": null,
+            "coverage": "VM log"
+          },
+          {
+            "index": 3,
+            "parent": 2,
+            "program": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+            "depth": 3,
+            "entry_remaining_cu": 377908,
+            "inclusive_cu": 183,
+            "exclusive_cu": 183,
+            "succeeded": true,
+            "stock_vm_cu": 183,
+            "stock_entry_cu": 377908,
+            "stock_inclusive_cu": 183,
+            "stock_exclusive_cu": 183,
+            "coverage": "VM log"
+          },
+          {
+            "index": 4,
+            "parent": 2,
+            "program": "11111111111111111111111111111111",
+            "depth": 3,
+            "entry_remaining_cu": 374930,
+            "inclusive_cu": 150,
+            "exclusive_cu": 150,
+            "succeeded": true,
+            "stock_vm_cu": null,
+            "stock_entry_cu": null,
+            "stock_inclusive_cu": null,
+            "stock_exclusive_cu": null,
+            "coverage": "no stock meter line"
+          },
+          {
+            "index": 5,
+            "parent": 2,
+            "program": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+            "depth": 3,
+            "entry_remaining_cu": 372815,
+            "inclusive_cu": 38,
+            "exclusive_cu": 38,
+            "succeeded": true,
+            "stock_vm_cu": 38,
+            "stock_entry_cu": 372815,
+            "stock_inclusive_cu": 38,
+            "stock_exclusive_cu": 38,
+            "coverage": "VM log"
+          },
+          {
+            "index": 6,
+            "parent": 2,
+            "program": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+            "depth": 3,
+            "entry_remaining_cu": 370353,
+            "inclusive_cu": 235,
+            "exclusive_cu": 235,
+            "succeeded": true,
+            "stock_vm_cu": 235,
+            "stock_entry_cu": 370353,
+            "stock_inclusive_cu": 235,
+            "stock_exclusive_cu": 235,
+            "coverage": "VM log"
+          },
+          {
+            "index": 1,
+            "parent": null,
+            "program": "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf",
+            "depth": 1,
+            "entry_remaining_cu": 368583,
+            "inclusive_cu": 7389,
+            "exclusive_cu": 7389,
+            "succeeded": true,
+            "stock_vm_cu": 7389,
+            "stock_entry_cu": 368583,
+            "stock_inclusive_cu": 7389,
+            "stock_exclusive_cu": 7389,
+            "coverage": "VM log"
+          }
+        ],
+        "log_truncated": false,
+        "differences": [],
+        "unverified_tree_frames": [],
+        "entry_checked": 6,
+        "inclusive_checked": 6,
+        "exclusive_checked": 5,
+        "profile_frames": 7,
+        "largest_stock_entry_budget": 400000,
+        "requested_heap_bytes": 32768,
+        "own_heap_cu_per_vm": 0
+      },
+      "feature_differences": [],
+      "reference_clock": {
+        "epoch": 0,
+        "epoch_start_timestamp": 0,
+        "leader_schedule_epoch": 0,
+        "slot": 440208000,
+        "unix_timestamp": 0
+      },
+      "validator_clock_after_execution": {
+        "slot": 440208006,
+        "epoch_start_timestamp": 1795779200,
+        "epoch": 1019,
+        "leader_schedule_epoch": 1020,
+        "unix_timestamp": 1795779205
+      },
+      "different_sysvar_data_before_execution": [
+        "SysvarC1ock11111111111111111111111111111111",
+        "SysvarEpochRewards1111111111111111111111111",
+        "SysvarEpochSchedu1e111111111111111111111111",
+        "SysvarFees111111111111111111111111111111111",
+        "SysvarRecentB1ockHashes11111111111111111111",
+        "SysvarS1otHashes111111111111111111111111111",
+        "SysvarS1otHistory11111111111111111111111111",
+        "SysvarStakeHistory1111111111111111111111111"
+      ]
+    },
+    {
+      "name": "Subscriptions transfer hook rejects delegate",
+      "slot": 440208005,
+      "signature": "5vP1cmkWwQv62ADiMiddDpXNQRdZSHLsU6RAKk3XKZJJAxqsPfXjbvbUUrzkResp53gSRJp7UV6ckidNQ6gJkP1C",
+      "input_sha256": "0fff55ea7a1b8ec47f9a169e4da203b7df05ca928745c369bc9b800b8114d67c",
+      "program_sha256": {
+        "3qbR1eZRqXUWroWKKYhbDmR3FfqTHfqSU8zZSxtANzYh": "a255b079d07569d5169baeb1637ca3bb6395fa537fe5e0ceed017ec2292f0988",
+        "De1egAFMkMWZSN5rYXRj9CAdheBamobVNubTsi9avR44": "c9f207953dbebc301dc13c127195218c265b1edf7ed745edc512bea5481dbf24",
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb": "495e9d7680dd555cb126a6a8e5464af5be9b01f02f2cd70634352722d22e3cad"
+      },
+      "signed_wire_base64": "AfYZtpw1Z8icZwkhEjsVjqSFUorf3biE9jdmNRMyM5DjcJJDMlsqM4V3Rnx+E3iZA3jBh3t8OWWqeM5RFzUTCQsBAAgPiojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAACkfrsadheKhdPaziiFBEePh0mXwCpnuJxLheA5UXL3Bx8T5xIEIpDw0BB3zQlXxLBCGrmxyd/lIq7Fce2Wjphbi/+4iEd3XeRBGHdAHNFB8QreXhwmFRZ70JdC0eK7Yp+XX3Qy0TqeRiIT47Sm1eREZs8CS2z6WrXEMk73pa5XMGVA467n82WzKVuCqrzEapzblAoiVbbxpyY8zbG38Fo+Yxe/6obd5spqfPWJAI2zYdH/KsU/F3I5aYb2awAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGQcHvD7yW9yY7XXLcNYcixBtwkjY72Hh0dscpABt324e51j94YQl285GzN2rYa/E2DuQ0n/r35KNihi/wVwra/tLq4rXsesFhvdGkUijTBkNsFQ4wTyHAiwPk4yiIEXknj2ja1beF70Wi0WqIhsxDehb2oq6FegbAPuoWCKioqKioqKioqKioqKioqKioqKioqKioqKioqKioqKiq7x3evumjwEj7AxNG37olukwHJKcVaBrqVGCFYJYwVqd1HSKjvnQDpqF2e7x7kESnJt7XPZcwjVeKqjrWSWga9gele42l0WRirKTbGNEQASau28C/L2fbg+szSRjhePusBDRACBgUDCAkACw0MCgENBAcOSQSAlpgAAAAAAIE5dw6ofRdfVqNUZsNMfszLjYqRtO43ol32D1uPybOUAAAAAZBwe8PvJb3Jjtdctw1hyLEG3CSNjvYeHR2xykA=",
+      "signed_wire_sha256": "6da6ae89334a8b28666665606ae3c0ea12c3e54f072b8cea33702020dfd50dae",
+      "reference_error": {
+        "InstructionError": [
+          0,
+          "InvalidAccountOwner"
+        ]
+      },
+      "validator_error": {
+        "InstructionError": [
+          0,
+          "InvalidAccountOwner"
+        ]
+      },
+      "reference_cu": 30444,
+      "validator_cu": 30444,
+      "fee": 5000,
+      "unattributed_cu": 0,
+      "checks": {
+        "error": "match",
+        "compute_units": "match",
+        "logs": "match",
+        "fee": "match",
+        "pre_balances": "match",
+        "post_balances": "match",
+        "return_data": "unavailable",
+        "signed_wire": "match",
+        "inner_instructions": "match",
+        "inner_programs_and_depths": "match",
+        "invocations": "match",
+        "post_accounts": "match"
+      },
+      "passed": true,
+      "recorded_return_data": null,
+      "accounts_checked": 11,
+      "post_state_source": "confirmed account reads after signed transaction",
+      "stock_account_changes": {
+        "AKnL4NNf3DGWZJS6cPknBuEGnVsV4A4m5tgebLHaRSZ9": {
+          "lamports_delta": -5000,
+          "data_changed": false,
+          "created": false,
+          "closed": false
+        }
+      },
+      "genesis_differences": {},
+      "post_state_differences": {},
+      "frame_oracle": {
+        "frames": [
+          {
+            "index": 0,
+            "parent": null,
+            "program": "De1egAFMkMWZSN5rYXRj9CAdheBamobVNubTsi9avR44",
+            "depth": 1,
+            "entry_remaining_cu": 200000,
+            "inclusive_cu": 30444,
+            "exclusive_cu": 7401,
+            "succeeded": false,
+            "stock_vm_cu": 30444,
+            "stock_entry_cu": 200000,
+            "stock_inclusive_cu": 30444,
+            "stock_exclusive_cu": null,
+            "coverage": "VM log"
+          },
+          {
+            "index": 1,
+            "parent": 0,
+            "program": "11111111111111111111111111111111",
+            "depth": 2,
+            "entry_remaining_cu": 194541,
+            "inclusive_cu": 150,
+            "exclusive_cu": 150,
+            "succeeded": true,
+            "stock_vm_cu": null,
+            "stock_entry_cu": null,
+            "stock_inclusive_cu": null,
+            "stock_exclusive_cu": null,
+            "coverage": "no stock meter line"
+          },
+          {
+            "index": 2,
+            "parent": 0,
+            "program": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+            "depth": 2,
+            "entry_remaining_cu": 192449,
+            "inclusive_cu": 22893,
+            "exclusive_cu": 22729,
+            "succeeded": false,
+            "stock_vm_cu": 22893,
+            "stock_entry_cu": 192449,
+            "stock_inclusive_cu": 22893,
+            "stock_exclusive_cu": 22729,
+            "coverage": "VM log"
+          },
+          {
+            "index": 3,
+            "parent": 2,
+            "program": "3qbR1eZRqXUWroWKKYhbDmR3FfqTHfqSU8zZSxtANzYh",
+            "depth": 3,
+            "entry_remaining_cu": 169720,
+            "inclusive_cu": 164,
+            "exclusive_cu": 164,
+            "succeeded": false,
+            "stock_vm_cu": 164,
+            "stock_entry_cu": 169720,
+            "stock_inclusive_cu": 164,
+            "stock_exclusive_cu": 164,
+            "coverage": "VM log"
+          }
+        ],
+        "log_truncated": false,
+        "differences": [],
+        "unverified_tree_frames": [],
+        "entry_checked": 3,
+        "inclusive_checked": 3,
+        "exclusive_checked": 2,
+        "profile_frames": 4,
+        "largest_stock_entry_budget": 200000,
+        "requested_heap_bytes": 32768,
+        "own_heap_cu_per_vm": 0
+      },
+      "feature_differences": [],
+      "reference_clock": {
+        "epoch": 0,
+        "epoch_start_timestamp": 0,
+        "leader_schedule_epoch": 0,
+        "slot": 440208000,
+        "unix_timestamp": 0
+      },
+      "validator_clock_after_execution": {
+        "slot": 440208005,
+        "epoch_start_timestamp": 1795779219,
+        "epoch": 1019,
+        "leader_schedule_epoch": 1020,
+        "unix_timestamp": 1795779222
+      },
+      "different_sysvar_data_before_execution": [
+        "SysvarC1ock11111111111111111111111111111111",
+        "SysvarEpochRewards1111111111111111111111111",
+        "SysvarEpochSchedu1e111111111111111111111111",
+        "SysvarFees111111111111111111111111111111111",
+        "SysvarRecentB1ockHashes11111111111111111111",
+        "SysvarS1otHashes111111111111111111111111111",
+        "SysvarS1otHistory11111111111111111111111111",
+        "SysvarStakeHistory1111111111111111111111111"
+      ]
+    },
+    {
+      "name": "Subscriptions transfer hook accepts delegate",
+      "slot": 440208006,
+      "signature": "59BcpnTaApdgGVJVh5vuekxDtsDuaUWidT1UdbiHeigqDEq2nBMANKYLyut3zLpL4zzh1Wg4uXxAwhTRaCPNUedc",
+      "input_sha256": "4d27a8ba18e61b2aae4fa2c607c52795144f743fc59f37f2a19a8bef7c6b9229",
+      "program_sha256": {
+        "3qbR1eZRqXUWroWKKYhbDmR3FfqTHfqSU8zZSxtANzYh": "a255b079d07569d5169baeb1637ca3bb6395fa537fe5e0ceed017ec2292f0988",
+        "De1egAFMkMWZSN5rYXRj9CAdheBamobVNubTsi9avR44": "c9f207953dbebc301dc13c127195218c265b1edf7ed745edc512bea5481dbf24",
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb": "495e9d7680dd555cb126a6a8e5464af5be9b01f02f2cd70634352722d22e3cad"
+      },
+      "signed_wire_base64": "Ac8f8AmFegunM5+rA6gldB8aqlsoUZLy+oGsWW6u9hFIc5LlWB81gt4IqMz0z3iGmBZTkYBW2b8hrowLJCKXugcBAAgPiojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAACkfrsadheKhdPaziiFBEePh0mXwCpnuJxLheA5UXL3Bx8T5xIEIpDw0BB3zQlXxLBCGrmxyd/lIq7Fce2Wjphbi/+4iEd3XeRBGHdAHNFB8QreXhwmFRZ70JdC0eK7Yp+XX3Qy0TqeRiIT47Sm1eREZs8CS2z6WrXEMk73pa5XMGVA467n82WzKVuCqrzEapzblAoiVbbxpyY8zbG38Fo+Yxe/6obd5spqfPWJAI2zYdH/KsU/F3I5aYb2awAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGQcHvD7yW9yY7XXLcNYcixBtwkjY72Hh0dscpABt324e51j94YQl285GzN2rYa/E2DuQ0n/r35KNihi/wVwra/tLq4rXsesFhvdGkUijTBkNsFQ4wTyHAiwPk4yiIEXknj2ja1beF70Wi0WqIhsxDehb2oq6FegbAPuoWCKioqKioqKioqKioqKioqKioqKioqKioqKioqKioqKiq7x3evumjwEj7AxNG37olukwHJKcVaBrqVGCFYJYwVqd1HSKjvnQDpqF2e7x7kESnJt7XPZcwjVeKqjrWSWga9AC1K9DQoLbewSVCZclXzeUgOy65MgtaHXZLJkO7b+hsBDRACBgUDCAkACw0MCgENBAcOSQSAlpgAAAAAAIE5dw6ofRdfVqNUZsNMfszLjYqRtO43ol32D1uPybOUAAAAAZBwe8PvJb3Jjtdctw1hyLEG3CSNjvYeHR2xykA=",
+      "signed_wire_sha256": "212628ece6361b2eb361ab0514b91c91afdcdbcd61202e82b5fd7525a36bb803",
+      "reference_error": null,
+      "validator_error": null,
+      "reference_cu": 32822,
+      "validator_cu": 32822,
+      "fee": 5000,
+      "unattributed_cu": 0,
+      "checks": {
+        "error": "match",
+        "compute_units": "match",
+        "logs": "match",
+        "fee": "match",
+        "pre_balances": "match",
+        "post_balances": "match",
+        "return_data": "unavailable",
+        "signed_wire": "match",
+        "inner_instructions": "match",
+        "inner_programs_and_depths": "match",
+        "invocations": "match",
+        "post_accounts": "match"
+      },
+      "passed": true,
+      "recorded_return_data": null,
+      "accounts_checked": 11,
+      "post_state_source": "confirmed account reads after signed transaction",
+      "stock_account_changes": {
+        "1117mWrzzrZr312ebPDHu8tbfMwFNvCvMbr6WepCNG": {
+          "lamports_delta": 0,
+          "data_changed": true,
+          "created": false,
+          "closed": false
+        },
+        "5hTRhNeD71LkQTdfAev2KunmPQE6Jf4ZfFM4eesQwt3w": {
+          "lamports_delta": 0,
+          "data_changed": true,
+          "created": false,
+          "closed": false
+        },
+        "75DKqvBUErXhSMy6avx3wEoyG1AnkuWycbNTd1hmMDy8": {
+          "lamports_delta": 0,
+          "data_changed": true,
+          "created": false,
+          "closed": false
+        },
+        "AKnL4NNf3DGWZJS6cPknBuEGnVsV4A4m5tgebLHaRSZ9": {
+          "lamports_delta": -5000,
+          "data_changed": false,
+          "created": false,
+          "closed": false
+        },
+        "B9N6DvLtdjJBXvKK7r6qDifGYXXKS8cTVg72eLrHHUey": {
+          "lamports_delta": 0,
+          "data_changed": true,
+          "created": false,
+          "closed": false
+        }
+      },
+      "genesis_differences": {},
+      "post_state_differences": {},
+      "frame_oracle": {
+        "frames": [
+          {
+            "index": 0,
+            "parent": null,
+            "program": "De1egAFMkMWZSN5rYXRj9CAdheBamobVNubTsi9avR44",
+            "depth": 1,
+            "entry_remaining_cu": 200000,
+            "inclusive_cu": 32822,
+            "exclusive_cu": 8805,
+            "succeeded": true,
+            "stock_vm_cu": 32822,
+            "stock_entry_cu": 200000,
+            "stock_inclusive_cu": 32822,
+            "stock_exclusive_cu": null,
+            "coverage": "VM log"
+          },
+          {
+            "index": 1,
+            "parent": 0,
+            "program": "11111111111111111111111111111111",
+            "depth": 2,
+            "entry_remaining_cu": 194541,
+            "inclusive_cu": 150,
+            "exclusive_cu": 150,
+            "succeeded": true,
+            "stock_vm_cu": null,
+            "stock_entry_cu": null,
+            "stock_inclusive_cu": null,
+            "stock_exclusive_cu": null,
+            "coverage": "no stock meter line"
+          },
+          {
+            "index": 2,
+            "parent": 0,
+            "program": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+            "depth": 2,
+            "entry_remaining_cu": 192449,
+            "inclusive_cu": 23740,
+            "exclusive_cu": 23562,
+            "succeeded": true,
+            "stock_vm_cu": 23740,
+            "stock_entry_cu": 192449,
+            "stock_inclusive_cu": 23740,
+            "stock_exclusive_cu": 23562,
+            "coverage": "VM log"
+          },
+          {
+            "index": 3,
+            "parent": 2,
+            "program": "3qbR1eZRqXUWroWKKYhbDmR3FfqTHfqSU8zZSxtANzYh",
+            "depth": 3,
+            "entry_remaining_cu": 169720,
+            "inclusive_cu": 178,
+            "exclusive_cu": 178,
+            "succeeded": true,
+            "stock_vm_cu": 178,
+            "stock_entry_cu": 169720,
+            "stock_inclusive_cu": 178,
+            "stock_exclusive_cu": 178,
+            "coverage": "VM log"
+          },
+          {
+            "index": 4,
+            "parent": 0,
+            "program": "De1egAFMkMWZSN5rYXRj9CAdheBamobVNubTsi9avR44",
+            "depth": 2,
+            "entry_remaining_cu": 167325,
+            "inclusive_cu": 127,
+            "exclusive_cu": 127,
+            "succeeded": true,
+            "stock_vm_cu": 127,
+            "stock_entry_cu": 167325,
+            "stock_inclusive_cu": 127,
+            "stock_exclusive_cu": 127,
+            "coverage": "VM log"
+          }
+        ],
+        "log_truncated": false,
+        "differences": [],
+        "unverified_tree_frames": [],
+        "entry_checked": 4,
+        "inclusive_checked": 4,
+        "exclusive_checked": 3,
+        "profile_frames": 5,
+        "largest_stock_entry_budget": 200000,
+        "requested_heap_bytes": 32768,
+        "own_heap_cu_per_vm": 0
+      },
+      "feature_differences": [],
+      "reference_clock": {
+        "epoch": 0,
+        "epoch_start_timestamp": 0,
+        "leader_schedule_epoch": 0,
+        "slot": 440208000,
+        "unix_timestamp": 0
+      },
+      "validator_clock_after_execution": {
+        "slot": 440208006,
+        "epoch_start_timestamp": 1795779241,
+        "epoch": 1019,
+        "leader_schedule_epoch": 1020,
+        "unix_timestamp": 1795779246
+      },
+      "different_sysvar_data_before_execution": [
+        "SysvarC1ock11111111111111111111111111111111",
+        "SysvarEpochRewards1111111111111111111111111",
+        "SysvarEpochSchedu1e111111111111111111111111",
+        "SysvarFees111111111111111111111111111111111",
+        "SysvarRecentB1ockHashes11111111111111111111",
+        "SysvarS1otHashes111111111111111111111111111",
+        "SysvarS1otHistory11111111111111111111111111",
+        "SysvarStakeHistory1111111111111111111111111"
+      ]
+    },
+    {
+      "name": "p-token returns the token account size",
+      "slot": 440208006,
+      "signature": "5QCc7iyvQcE8SMfXgu6A4DM7H1PUPkiCPAtc2pkBE7fMAtfrQbAr4rAp2bNNDTvBDBfB7sv7fv8FiYt2VbKd88zB",
+      "input_sha256": "d1019a54db4e2023fedbe6ee0c6be69a9d5ef7f464fecfe09c6dba6e497422cd",
+      "program_sha256": {
+        "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA": "53e587eee80c786bcfba1450397d92179a0f01def776d19fb4ddf690d64431cc"
+      },
+      "signed_wire_base64": "AdwTKu8yg7rOgwe8MoMGMPuZ2vhE+CZeVvUDJXXIVfHwAP72YWVNXBCw4xa9KDCGLKk6cmFHFutYT4hv9dcUyQgBAAIDiojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wG3fbh12Whk9nL4UbO63msHLSF7V9bN5E6jPWFfv8AqQgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIDNpfPa81hKt3XHFsXugGxl2HLM+3eOP8Wg1Tt9kOOUkBAQECARU=",
+      "signed_wire_sha256": "c288db0ea8555c5131b97225cbc093a64cdc10f6b943ed2da6afb0eb4a503e45",
+      "reference_error": null,
+      "validator_error": null,
+      "reference_cu": 183,
+      "validator_cu": 183,
+      "fee": 5000,
+      "unattributed_cu": 0,
+      "checks": {
+        "error": "match",
+        "compute_units": "match",
+        "logs": "match",
+        "fee": "match",
+        "pre_balances": "match",
+        "post_balances": "match",
+        "return_data": "match",
+        "signed_wire": "match",
+        "inner_instructions": "match",
+        "inner_programs_and_depths": "match",
+        "invocations": "match",
+        "post_accounts": "match"
+      },
+      "passed": true,
+      "recorded_return_data": {
+        "data": [
+          "pQAAAAAAAAA=",
+          "base64"
+        ],
+        "programId": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+      },
+      "accounts_checked": 2,
+      "post_state_source": "confirmed account reads after signed transaction",
+      "stock_account_changes": {
+        "AKnL4NNf3DGWZJS6cPknBuEGnVsV4A4m5tgebLHaRSZ9": {
+          "lamports_delta": -5000,
+          "data_changed": false,
+          "created": false,
+          "closed": false
+        }
+      },
+      "genesis_differences": {},
+      "post_state_differences": {},
+      "frame_oracle": {
+        "frames": [
+          {
+            "index": 0,
+            "parent": null,
+            "program": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+            "depth": 1,
+            "entry_remaining_cu": 200000,
+            "inclusive_cu": 183,
+            "exclusive_cu": 183,
+            "succeeded": true,
+            "stock_vm_cu": 183,
+            "stock_entry_cu": 200000,
+            "stock_inclusive_cu": 183,
+            "stock_exclusive_cu": 183,
+            "coverage": "VM log"
+          }
+        ],
+        "log_truncated": false,
+        "differences": [],
+        "unverified_tree_frames": [],
+        "entry_checked": 1,
+        "inclusive_checked": 1,
+        "exclusive_checked": 1,
+        "profile_frames": 1,
+        "largest_stock_entry_budget": 200000,
+        "requested_heap_bytes": 32768,
+        "own_heap_cu_per_vm": 0
+      },
+      "feature_differences": [],
+      "reference_clock": {
+        "epoch": 0,
+        "epoch_start_timestamp": 0,
+        "leader_schedule_epoch": 0,
+        "slot": 440208000,
+        "unix_timestamp": 0
+      },
+      "validator_clock_after_execution": {
+        "slot": 440208006,
+        "epoch_start_timestamp": 1795779261,
+        "epoch": 1019,
+        "leader_schedule_epoch": 1020,
+        "unix_timestamp": 1795779266
+      },
+      "different_sysvar_data_before_execution": [
+        "SysvarC1ock11111111111111111111111111111111",
+        "SysvarEpochRewards1111111111111111111111111",
+        "SysvarEpochSchedu1e111111111111111111111111",
+        "SysvarFees111111111111111111111111111111111",
+        "SysvarRecentB1ockHashes11111111111111111111",
+        "SysvarS1otHashes111111111111111111111111111",
+        "SysvarS1otHistory11111111111111111111111111",
+        "SysvarStakeHistory1111111111111111111111111"
+      ]
+    },
+    {
+      "name": "Squads transfer hook success with 32768 byte heap",
+      "slot": 440208007,
+      "signature": "4dGT3Be5bvT9N6HyQwnNjUv1YMbPaum3yzagx9TEpVsaaLXg8dNYpVHTkBKDPXfAPxpdzABFejsq2JfG2cEwbGDX",
+      "input_sha256": "aead979c12551eb3ae2b2d0ae1a1059ed96230dbedc0a1cda3fcf7acda6418a1",
+      "program_sha256": {
+        "3qbR1eZRqXUWroWKKYhbDmR3FfqTHfqSU8zZSxtANzYh": "a255b079d07569d5169baeb1637ca3bb6395fa537fe5e0ceed017ec2292f0988",
+        "De1egAFMkMWZSN5rYXRj9CAdheBamobVNubTsi9avR44": "c9f207953dbebc301dc13c127195218c265b1edf7ed745edc512bea5481dbf24",
+        "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf": "6378ea286aa4f9a9766f8ae38f7fbc56d9e05846d2e9ce84cc80b6b31e373a48",
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb": "495e9d7680dd555cb126a6a8e5464af5be9b01f02f2cd70634352722d22e3cad"
+      },
+      "signed_wire_base64": "AbVTYunhyFXRaTnWUvhyv2H0DFnMKyTMAvaAjhgNqnzmoc7XqjCkR7FE7+oSbb7hgBSMg5QElVmAeFfv/NKT+AIBAAsUiojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAACkfrsadheKhdPaziiFBEePh0mXwCpnuJxLheA5RYKbKErl9Fkh/WQg3/NWXxNtF0O6wEcfLYOOMH7ZPj+RcvcHHxPnEgQikPDQEHfNCVfEsEIaubHJ3+UirsVx7ZaOmFuL/7iIR3dd5EEYd0Ac0UHxCt5eHCYVFnvQl0LR4rtin5dfdDLROp5GIhPjtKbV5ERmzwJLbPpatcQyTvelrlcwZUDjrufzZbMpW4KqvMRqnNuUCiJVtvGnJjzNsbH7QMUugu+zzxEXQxcxtCwW6/f8+Tho0HCNeBm1Xuygd/BaPmMXv+qG3ebKanz1iQCNs2HR/yrFPxdyOWmG9msAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABkHB7w+8lvcmO11y3DWHIsQbcJI2O9h4dHbHKQAMGRm/lIRcy/+ytunLDm+e8jOW7xfcSayxDmzpAAAAABoHEzkfiI2i4sVVeyIevCS78fvu2bKP1L79o1Kyct6gG3fbh7nWP3hhCXbzkbM3athr8TYO5DSf+vfko2KGL/BXCtr+0uritex6wWG90aRSKNMGQ2wVDjBPIcCLA+TjKIgReSePaNrVt4XvRaLRaoiGzEN6FvairoV6BsA+6hYIqKioqKioqKioqKioqKioqKioqKioqKioqKioqKioqKqp2pdIikJP683jZhHxr3LFmTugXnB5953wbAc0zEhGDu8d3r7po8BI+wMTRt+6JbpMBySnFWga6lRghWCWMFandR0io750A6ahdnu8e5BEpybe1z2XMI1Xiqo61kloGvffvxkT+h8ittu2EQZGfiE2xn1MFVFx1Im72oywpKBcCAwsABQEAgAAADBMRAgcAAAMIBgQBBQoNDxIQDgkTCMIIoVeZpBmrDAURAgcACQjER7uwAiOqpQ==",
+      "signed_wire_sha256": "ae87573da9babcdb463e716c06a3e7b16cda4b0f88d0fd1d54e5e40e92f4c761",
+      "reference_error": null,
+      "validator_error": null,
+      "reference_cu": 63337,
+      "validator_cu": 63337,
+      "fee": 5000,
+      "unattributed_cu": 0,
+      "checks": {
+        "error": "match",
+        "compute_units": "match",
+        "logs": "match",
+        "fee": "match",
+        "pre_balances": "match",
+        "post_balances": "match",
+        "return_data": "unavailable",
+        "signed_wire": "match",
+        "inner_instructions": "match",
+        "inner_programs_and_depths": "match",
+        "invocations": "match",
+        "post_accounts": "match"
+      },
+      "passed": true,
+      "recorded_return_data": null,
+      "accounts_checked": 14,
+      "post_state_source": "confirmed account reads after signed transaction",
+      "stock_account_changes": {
+        "1117mWrzzrZr312ebPDHu8tbfMwFNvCvMbr6WepCNG": {
+          "lamports_delta": 0,
+          "data_changed": true,
+          "created": false,
+          "closed": false
+        },
+        "2V3BwjfxHZA3qmWQ1VHseH9S349o1nCWvV82iw3Y6k9j": {
+          "lamports_delta": -5000000,
+          "data_changed": true,
+          "created": false,
+          "closed": true
+        },
+        "5hTRhNeD71LkQTdfAev2KunmPQE6Jf4ZfFM4eesQwt3w": {
+          "lamports_delta": 0,
+          "data_changed": true,
+          "created": false,
+          "closed": false
+        },
+        "75DKqvBUErXhSMy6avx3wEoyG1AnkuWycbNTd1hmMDy8": {
+          "lamports_delta": 0,
+          "data_changed": true,
+          "created": false,
+          "closed": false
+        },
+        "AKnL4NNf3DGWZJS6cPknBuEGnVsV4A4m5tgebLHaRSZ9": {
+          "lamports_delta": 14995000,
+          "data_changed": false,
+          "created": false,
+          "closed": false
+        },
+        "B9N6DvLtdjJBXvKK7r6qDifGYXXKS8cTVg72eLrHHUey": {
+          "lamports_delta": 0,
+          "data_changed": true,
+          "created": false,
+          "closed": false
+        },
+        "ETRkJE4YahygLCgjDykeMWqcLSLm3LYAVQTKk6wauoBN": {
+          "lamports_delta": -10000000,
+          "data_changed": true,
+          "created": false,
+          "closed": true
+        }
+      },
+      "genesis_differences": {},
+      "post_state_differences": {},
+      "frame_oracle": {
+        "frames": [
+          {
+            "index": 0,
+            "parent": null,
+            "program": "ComputeBudget111111111111111111111111111111",
+            "depth": 1,
+            "entry_remaining_cu": 403000,
+            "inclusive_cu": 150,
+            "exclusive_cu": 150,
+            "succeeded": true,
+            "stock_vm_cu": null,
+            "stock_entry_cu": null,
+            "stock_inclusive_cu": null,
+            "stock_exclusive_cu": null,
+            "coverage": "no stock meter line"
+          },
+          {
+            "index": 1,
+            "parent": null,
+            "program": "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf",
+            "depth": 1,
+            "entry_remaining_cu": 402850,
+            "inclusive_cu": 55315,
+            "exclusive_cu": 22493,
+            "succeeded": true,
+            "stock_vm_cu": 55315,
+            "stock_entry_cu": 402850,
+            "stock_inclusive_cu": 55315,
+            "stock_exclusive_cu": 22493,
+            "coverage": "VM log"
+          },
+          {
+            "index": 3,
+            "parent": 1,
+            "program": "De1egAFMkMWZSN5rYXRj9CAdheBamobVNubTsi9avR44",
+            "depth": 2,
+            "entry_remaining_cu": 382080,
+            "inclusive_cu": 32822,
+            "exclusive_cu": 8805,
+            "succeeded": true,
+            "stock_vm_cu": 32822,
+            "stock_entry_cu": 382080,
+            "stock_inclusive_cu": 32822,
+            "stock_exclusive_cu": null,
+            "coverage": "VM log"
+          },
+          {
+            "index": 4,
+            "parent": 3,
+            "program": "11111111111111111111111111111111",
+            "depth": 3,
+            "entry_remaining_cu": 376621,
+            "inclusive_cu": 150,
+            "exclusive_cu": 150,
+            "succeeded": true,
+            "stock_vm_cu": null,
+            "stock_entry_cu": null,
+            "stock_inclusive_cu": null,
+            "stock_exclusive_cu": null,
+            "coverage": "no stock meter line"
+          },
+          {
+            "index": 5,
+            "parent": 3,
+            "program": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+            "depth": 3,
+            "entry_remaining_cu": 374529,
+            "inclusive_cu": 23740,
+            "exclusive_cu": 23562,
+            "succeeded": true,
+            "stock_vm_cu": 23740,
+            "stock_entry_cu": 374529,
+            "stock_inclusive_cu": 23740,
+            "stock_exclusive_cu": 23562,
+            "coverage": "VM log"
+          },
+          {
+            "index": 6,
+            "parent": 5,
+            "program": "3qbR1eZRqXUWroWKKYhbDmR3FfqTHfqSU8zZSxtANzYh",
+            "depth": 4,
+            "entry_remaining_cu": 351800,
+            "inclusive_cu": 178,
+            "exclusive_cu": 178,
+            "succeeded": true,
+            "stock_vm_cu": 178,
+            "stock_entry_cu": 351800,
+            "stock_inclusive_cu": 178,
+            "stock_exclusive_cu": 178,
+            "coverage": "VM log"
+          },
+          {
+            "index": 7,
+            "parent": 3,
+            "program": "De1egAFMkMWZSN5rYXRj9CAdheBamobVNubTsi9avR44",
+            "depth": 3,
+            "entry_remaining_cu": 349405,
+            "inclusive_cu": 127,
+            "exclusive_cu": 127,
+            "succeeded": true,
+            "stock_vm_cu": 127,
+            "stock_entry_cu": 349405,
+            "stock_inclusive_cu": 127,
+            "stock_exclusive_cu": 127,
+            "coverage": "VM log"
+          },
+          {
+            "index": 2,
+            "parent": null,
+            "program": "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf",
+            "depth": 1,
+            "entry_remaining_cu": 347535,
+            "inclusive_cu": 7872,
+            "exclusive_cu": 7872,
+            "succeeded": true,
+            "stock_vm_cu": 7872,
+            "stock_entry_cu": 347535,
+            "stock_inclusive_cu": 7872,
+            "stock_exclusive_cu": 7872,
+            "coverage": "VM log"
+          }
+        ],
+        "log_truncated": false,
+        "differences": [],
+        "unverified_tree_frames": [],
+        "entry_checked": 6,
+        "inclusive_checked": 6,
+        "exclusive_checked": 5,
+        "profile_frames": 8,
+        "largest_stock_entry_budget": 402850,
+        "requested_heap_bytes": 32768,
+        "own_heap_cu_per_vm": 0
+      },
+      "feature_differences": [],
+      "reference_clock": {
+        "epoch": 0,
+        "epoch_start_timestamp": 0,
+        "leader_schedule_epoch": 0,
+        "slot": 440208000,
+        "unix_timestamp": 0
+      },
+      "validator_clock_after_execution": {
+        "slot": 440208007,
+        "epoch_start_timestamp": 1795779280,
+        "epoch": 1019,
+        "leader_schedule_epoch": 1020,
+        "unix_timestamp": 1795779285
+      },
+      "different_sysvar_data_before_execution": [
+        "SysvarC1ock11111111111111111111111111111111",
+        "SysvarEpochRewards1111111111111111111111111",
+        "SysvarEpochSchedu1e111111111111111111111111",
+        "SysvarFees111111111111111111111111111111111",
+        "SysvarRecentB1ockHashes11111111111111111111",
+        "SysvarS1otHashes111111111111111111111111111",
+        "SysvarS1otHistory11111111111111111111111111",
+        "SysvarStakeHistory1111111111111111111111111"
+      ]
+    },
+    {
+      "name": "Squads transfer hook success with 65536 byte heap",
+      "slot": 440208007,
+      "signature": "5d12NrRLRhwxEK2F4obsdFQWLuk6ui5a2T8CcLobqKSLvsoErX7Z5c5GA93WrjLMvE44wfWZfwg8M1eQpn85x5GQ",
+      "input_sha256": "e590bb0383db71bfe7b9a852ad0426c518f98dfd3f232f1371ca5a92ae29c8f9",
+      "program_sha256": {
+        "3qbR1eZRqXUWroWKKYhbDmR3FfqTHfqSU8zZSxtANzYh": "a255b079d07569d5169baeb1637ca3bb6395fa537fe5e0ceed017ec2292f0988",
+        "De1egAFMkMWZSN5rYXRj9CAdheBamobVNubTsi9avR44": "c9f207953dbebc301dc13c127195218c265b1edf7ed745edc512bea5481dbf24",
+        "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf": "6378ea286aa4f9a9766f8ae38f7fbc56d9e05846d2e9ce84cc80b6b31e373a48",
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb": "495e9d7680dd555cb126a6a8e5464af5be9b01f02f2cd70634352722d22e3cad"
+      },
+      "signed_wire_base64": "AecdBnfb92HL/uJRBocn37DqCIq1lFaOHrIQNH/W0aYHn+qy9CSYwln3pAkjtaRyC3+wrac6Zxx9GD0Q9yfJsgUBAAsUiojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAACkfrsadheKhdPaziiFBEePh0mXwCpnuJxLheA5RYKbKErl9Fkh/WQg3/NWXxNtF0O6wEcfLYOOMH7ZPj+RcvcHHxPnEgQikPDQEHfNCVfEsEIaubHJ3+UirsVx7ZaOmFuL/7iIR3dd5EEYd0Ac0UHxCt5eHCYVFnvQl0LR4rtin5dfdDLROp5GIhPjtKbV5ERmzwJLbPpatcQyTvelrlcwZUDjrufzZbMpW4KqvMRqnNuUCiJVtvGnJjzNsbH7QMUugu+zzxEXQxcxtCwW6/f8+Tho0HCNeBm1Xuygd/BaPmMXv+qG3ebKanz1iQCNs2HR/yrFPxdyOWmG9msAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABkHB7w+8lvcmO11y3DWHIsQbcJI2O9h4dHbHKQAMGRm/lIRcy/+ytunLDm+e8jOW7xfcSayxDmzpAAAAABoHEzkfiI2i4sVVeyIevCS78fvu2bKP1L79o1Kyct6gG3fbh7nWP3hhCXbzkbM3athr8TYO5DSf+vfko2KGL/BXCtr+0uritex6wWG90aRSKNMGQ2wVDjBPIcCLA+TjKIgReSePaNrVt4XvRaLRaoiGzEN6FvairoV6BsA+6hYIqKioqKioqKioqKioqKioqKioqKioqKioqKioqKioqKqp2pdIikJP683jZhHxr3LFmTugXnB5953wbAc0zEhGDu8d3r7po8BI+wMTRt+6JbpMBySnFWga6lRghWCWMFandR0io750A6ahdnu8e5BEpybe1z2XMI1Xiqo61kloGvTylOX3PO0u19UluiwyUNEC589+okHEeMDk6bs8xf7BUAwsABQEAAAEADBMRAgcAAAMIBgQBBQoNDxIQDgkTCMIIoVeZpBmrDAURAgcACQjER7uwAiOqpQ==",
+      "signed_wire_sha256": "bdb496feb893aea30db736eeeefc99fcbf12f7fb22533359735390c8856dbd07",
+      "reference_error": null,
+      "validator_error": null,
+      "reference_cu": 63385,
+      "validator_cu": 63385,
+      "fee": 5000,
+      "unattributed_cu": 0,
+      "checks": {
+        "error": "match",
+        "compute_units": "match",
+        "logs": "match",
+        "fee": "match",
+        "pre_balances": "match",
+        "post_balances": "match",
+        "return_data": "unavailable",
+        "signed_wire": "match",
+        "inner_instructions": "match",
+        "inner_programs_and_depths": "match",
+        "invocations": "match",
+        "post_accounts": "match"
+      },
+      "passed": true,
+      "recorded_return_data": null,
+      "accounts_checked": 14,
+      "post_state_source": "confirmed account reads after signed transaction",
+      "stock_account_changes": {
+        "1117mWrzzrZr312ebPDHu8tbfMwFNvCvMbr6WepCNG": {
+          "lamports_delta": 0,
+          "data_changed": true,
+          "created": false,
+          "closed": false
+        },
+        "2V3BwjfxHZA3qmWQ1VHseH9S349o1nCWvV82iw3Y6k9j": {
+          "lamports_delta": -5000000,
+          "data_changed": true,
+          "created": false,
+          "closed": true
+        },
+        "5hTRhNeD71LkQTdfAev2KunmPQE6Jf4ZfFM4eesQwt3w": {
+          "lamports_delta": 0,
+          "data_changed": true,
+          "created": false,
+          "closed": false
+        },
+        "75DKqvBUErXhSMy6avx3wEoyG1AnkuWycbNTd1hmMDy8": {
+          "lamports_delta": 0,
+          "data_changed": true,
+          "created": false,
+          "closed": false
+        },
+        "AKnL4NNf3DGWZJS6cPknBuEGnVsV4A4m5tgebLHaRSZ9": {
+          "lamports_delta": 14995000,
+          "data_changed": false,
+          "created": false,
+          "closed": false
+        },
+        "B9N6DvLtdjJBXvKK7r6qDifGYXXKS8cTVg72eLrHHUey": {
+          "lamports_delta": 0,
+          "data_changed": true,
+          "created": false,
+          "closed": false
+        },
+        "ETRkJE4YahygLCgjDykeMWqcLSLm3LYAVQTKk6wauoBN": {
+          "lamports_delta": -10000000,
+          "data_changed": true,
+          "created": false,
+          "closed": true
+        }
+      },
+      "genesis_differences": {},
+      "post_state_differences": {},
+      "frame_oracle": {
+        "frames": [
+          {
+            "index": 0,
+            "parent": null,
+            "program": "ComputeBudget111111111111111111111111111111",
+            "depth": 1,
+            "entry_remaining_cu": 403000,
+            "inclusive_cu": 150,
+            "exclusive_cu": 150,
+            "succeeded": true,
+            "stock_vm_cu": null,
+            "stock_entry_cu": null,
+            "stock_inclusive_cu": null,
+            "stock_exclusive_cu": null,
+            "coverage": "no stock meter line"
+          },
+          {
+            "index": 1,
+            "parent": null,
+            "program": "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf",
+            "depth": 1,
+            "entry_remaining_cu": 402850,
+            "inclusive_cu": 55355,
+            "exclusive_cu": 22501,
+            "succeeded": true,
+            "stock_vm_cu": 55347,
+            "stock_entry_cu": 402850,
+            "stock_inclusive_cu": 55355,
+            "stock_exclusive_cu": 22501,
+            "coverage": "VM log plus heap charge"
+          },
+          {
+            "index": 3,
+            "parent": 1,
+            "program": "De1egAFMkMWZSN5rYXRj9CAdheBamobVNubTsi9avR44",
+            "depth": 2,
+            "entry_remaining_cu": 382072,
+            "inclusive_cu": 32854,
+            "exclusive_cu": 8813,
+            "succeeded": true,
+            "stock_vm_cu": 32846,
+            "stock_entry_cu": 382072,
+            "stock_inclusive_cu": 32854,
+            "stock_exclusive_cu": null,
+            "coverage": "VM log plus heap charge"
+          },
+          {
+            "index": 4,
+            "parent": 3,
+            "program": "11111111111111111111111111111111",
+            "depth": 3,
+            "entry_remaining_cu": 376605,
+            "inclusive_cu": 150,
+            "exclusive_cu": 150,
+            "succeeded": true,
+            "stock_vm_cu": null,
+            "stock_entry_cu": null,
+            "stock_inclusive_cu": null,
+            "stock_exclusive_cu": null,
+            "coverage": "no stock meter line"
+          },
+          {
+            "index": 5,
+            "parent": 3,
+            "program": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+            "depth": 3,
+            "entry_remaining_cu": 374513,
+            "inclusive_cu": 23756,
+            "exclusive_cu": 23570,
+            "succeeded": true,
+            "stock_vm_cu": 23748,
+            "stock_entry_cu": 374513,
+            "stock_inclusive_cu": 23756,
+            "stock_exclusive_cu": 23570,
+            "coverage": "VM log plus heap charge"
+          },
+          {
+            "index": 6,
+            "parent": 5,
+            "program": "3qbR1eZRqXUWroWKKYhbDmR3FfqTHfqSU8zZSxtANzYh",
+            "depth": 4,
+            "entry_remaining_cu": 351776,
+            "inclusive_cu": 186,
+            "exclusive_cu": 186,
+            "succeeded": true,
+            "stock_vm_cu": 178,
+            "stock_entry_cu": 351776,
+            "stock_inclusive_cu": 186,
+            "stock_exclusive_cu": 186,
+            "coverage": "VM log plus heap charge"
+          },
+          {
+            "index": 7,
+            "parent": 3,
+            "program": "De1egAFMkMWZSN5rYXRj9CAdheBamobVNubTsi9avR44",
+            "depth": 3,
+            "entry_remaining_cu": 349373,
+            "inclusive_cu": 135,
+            "exclusive_cu": 135,
+            "succeeded": true,
+            "stock_vm_cu": 127,
+            "stock_entry_cu": 349373,
+            "stock_inclusive_cu": 135,
+            "stock_exclusive_cu": 135,
+            "coverage": "VM log plus heap charge"
+          },
+          {
+            "index": 2,
+            "parent": null,
+            "program": "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf",
+            "depth": 1,
+            "entry_remaining_cu": 347495,
+            "inclusive_cu": 7880,
+            "exclusive_cu": 7880,
+            "succeeded": true,
+            "stock_vm_cu": 7872,
+            "stock_entry_cu": 347495,
+            "stock_inclusive_cu": 7880,
+            "stock_exclusive_cu": 7880,
+            "coverage": "VM log plus heap charge"
+          }
+        ],
+        "log_truncated": false,
+        "differences": [],
+        "unverified_tree_frames": [],
+        "entry_checked": 6,
+        "inclusive_checked": 6,
+        "exclusive_checked": 5,
+        "profile_frames": 8,
+        "largest_stock_entry_budget": 402850,
+        "requested_heap_bytes": 65536,
+        "own_heap_cu_per_vm": 8
+      },
+      "feature_differences": [],
+      "reference_clock": {
+        "epoch": 0,
+        "epoch_start_timestamp": 0,
+        "leader_schedule_epoch": 0,
+        "slot": 440208000,
+        "unix_timestamp": 0
+      },
+      "validator_clock_after_execution": {
+        "slot": 440208007,
+        "epoch_start_timestamp": 1795779301,
+        "epoch": 1019,
+        "leader_schedule_epoch": 1020,
+        "unix_timestamp": 1795779306
+      },
+      "different_sysvar_data_before_execution": [
+        "SysvarC1ock11111111111111111111111111111111",
+        "SysvarEpochRewards1111111111111111111111111",
+        "SysvarEpochSchedu1e111111111111111111111111",
+        "SysvarFees111111111111111111111111111111111",
+        "SysvarRecentB1ockHashes11111111111111111111",
+        "SysvarS1otHashes111111111111111111111111111",
+        "SysvarS1otHistory11111111111111111111111111",
+        "SysvarStakeHistory1111111111111111111111111"
+      ]
+    },
+    {
+      "name": "Squads transfer hook with 51,450 CU",
+      "slot": 440208007,
+      "signature": "49nx6KWx5Ts3rW3GjopvfK6kmVe1vkQbA7gsukmaHEDbTvbADq4Q89qeW5CGPUpn1t369uZebGWTvtq1vHs6hQo9",
+      "input_sha256": "1351714da5cda4d8d12b75763ac3b154fc9830efa2fed19fd00a3cb4f038ed20",
+      "program_sha256": {
+        "3qbR1eZRqXUWroWKKYhbDmR3FfqTHfqSU8zZSxtANzYh": "a255b079d07569d5169baeb1637ca3bb6395fa537fe5e0ceed017ec2292f0988",
+        "De1egAFMkMWZSN5rYXRj9CAdheBamobVNubTsi9avR44": "c9f207953dbebc301dc13c127195218c265b1edf7ed745edc512bea5481dbf24",
+        "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf": "6378ea286aa4f9a9766f8ae38f7fbc56d9e05846d2e9ce84cc80b6b31e373a48",
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb": "495e9d7680dd555cb126a6a8e5464af5be9b01f02f2cd70634352722d22e3cad"
+      },
+      "signed_wire_base64": "AZ2iEhJISokmycXanJITF9zvCxhbmnKc1NXLR8HCjwdokis9wKaMSUhbpQ7ODvfQTDClWx1r/tQJlLRZSNngLgABAAsViojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAACkfrsadheKhdPaziiFBEePh0mXwCpnuJxLheA5RYKbKErl9Fkh/WQg3/NWXxNtF0O6wEcfLYOOMH7ZPj+RcvcHHxPnEgQikPDQEHfNCVfEsEIaubHJ3+UirsVx7ZaOmFuL/7iIR3dd5EEYd0Ac0UHxCt5eHCYVFnvQl0LR4rtin5dfdDLROp5GIhPjtKbV5ERmzwJLbPpatcQyTvek5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OWuVzBlQOOu5/Nlsylbgqq8xGqc25QKIlW28acmPM2xsftAxS6C77PPERdDFzG0LBbr9/z5OGjQcI14GbVe7KB38Fo+Yxe/6obd5spqfPWJAI2zYdH/KsU/F3I5aYb2awAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGQcHvD7yW9yY7XXLcNYcixBtwkjY72Hh0dscpAAwZGb+UhFzL/7K26csOb57yM5bvF9xJrLEObOkAAAAAGgcTOR+IjaLixVV7Ih68JLvx++7Zso/Uvv2jUrJy3qAbd9uHudY/eGEJdvORszdq2GvxNg7kNJ/69+SjYoYv8FcK2v7S6uK17HrBYb3RpFIo0wZDbBUOME8hwIsD5OMoiBF5J49o2tW3he9FotFqiIbMQ3oW9qKuhXoGwD7qFgioqKioqKioqKioqKioqKioqKioqKioqKioqKioqKioqqnal0iKQk/rzeNmEfGvcsWZO6BecHn3nfBsBzTMSEYO7x3evumjwEj7AxNG37olukwHJKcVaBrqVGCFYJYwVqd1HSKjvnQDpqF2e7x7kESnJt7XPZcwjVeKqjrWSWga9QUYJZgT9bkLPMpWRIlYmfmkzvPBjursNj1stge+ky4EEDAAFAvrIAAAKAgAGDAIAAABYGwAAAAAAAA0TEgIIAAADCQcEAQULDhATEQ8KFAjCCKFXmaQZqw0FEgIIAAoIxEe7sAIjqqU=",
+      "signed_wire_sha256": "01c23d77d2f825886086f326939b53d39373d3cf07800632ab0313a1587f2a1c",
+      "reference_error": {
+        "InstructionError": [
+          2,
+          "ProgramFailedToComplete"
+        ]
+      },
+      "validator_error": {
+        "InstructionError": [
+          2,
+          "ProgramFailedToComplete"
+        ]
+      },
+      "reference_cu": 51450,
+      "validator_cu": 51450,
+      "fee": 5000,
+      "unattributed_cu": 0,
+      "checks": {
+        "error": "match",
+        "compute_units": "match",
+        "logs": "match",
+        "fee": "match",
+        "pre_balances": "match",
+        "post_balances": "match",
+        "return_data": "unavailable",
+        "signed_wire": "match",
+        "inner_instructions": "match",
+        "inner_programs_and_depths": "match",
+        "invocations": "match",
+        "post_accounts": "match"
+      },
+      "passed": true,
+      "recorded_return_data": null,
+      "accounts_checked": 15,
+      "post_state_source": "confirmed account reads after signed transaction",
+      "stock_account_changes": {
+        "AKnL4NNf3DGWZJS6cPknBuEGnVsV4A4m5tgebLHaRSZ9": {
+          "lamports_delta": -5000,
+          "data_changed": false,
+          "created": false,
+          "closed": false
+        }
+      },
+      "genesis_differences": {},
+      "post_state_differences": {},
+      "frame_oracle": {
+        "frames": [
+          {
+            "index": 0,
+            "parent": null,
+            "program": "ComputeBudget111111111111111111111111111111",
+            "depth": 1,
+            "entry_remaining_cu": 51450,
+            "inclusive_cu": 150,
+            "exclusive_cu": 150,
+            "succeeded": true,
+            "stock_vm_cu": null,
+            "stock_entry_cu": null,
+            "stock_inclusive_cu": null,
+            "stock_exclusive_cu": null,
+            "coverage": "no stock meter line"
+          },
+          {
+            "index": 1,
+            "parent": null,
+            "program": "11111111111111111111111111111111",
+            "depth": 1,
+            "entry_remaining_cu": 51300,
+            "inclusive_cu": 150,
+            "exclusive_cu": 150,
+            "succeeded": true,
+            "stock_vm_cu": null,
+            "stock_entry_cu": null,
+            "stock_inclusive_cu": null,
+            "stock_exclusive_cu": null,
+            "coverage": "no stock meter line"
+          },
+          {
+            "index": 2,
+            "parent": null,
+            "program": "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf",
+            "depth": 1,
+            "entry_remaining_cu": 51150,
+            "inclusive_cu": 51150,
+            "exclusive_cu": 20770,
+            "succeeded": false,
+            "stock_vm_cu": 51150,
+            "stock_entry_cu": 51150,
+            "stock_inclusive_cu": 51150,
+            "stock_exclusive_cu": 20770,
+            "coverage": "VM log"
+          },
+          {
+            "index": 4,
+            "parent": 2,
+            "program": "De1egAFMkMWZSN5rYXRj9CAdheBamobVNubTsi9avR44",
+            "depth": 2,
+            "entry_remaining_cu": 30380,
+            "inclusive_cu": 30380,
+            "exclusive_cu": 7401,
+            "succeeded": false,
+            "stock_vm_cu": 30380,
+            "stock_entry_cu": 30380,
+            "stock_inclusive_cu": 30380,
+            "stock_exclusive_cu": null,
+            "coverage": "VM log"
+          },
+          {
+            "index": 5,
+            "parent": 4,
+            "program": "11111111111111111111111111111111",
+            "depth": 3,
+            "entry_remaining_cu": 24921,
+            "inclusive_cu": 150,
+            "exclusive_cu": 150,
+            "succeeded": true,
+            "stock_vm_cu": null,
+            "stock_entry_cu": null,
+            "stock_inclusive_cu": null,
+            "stock_exclusive_cu": null,
+            "coverage": "no stock meter line"
+          },
+          {
+            "index": 6,
+            "parent": 4,
+            "program": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+            "depth": 3,
+            "entry_remaining_cu": 22829,
+            "inclusive_cu": 22829,
+            "exclusive_cu": 22729,
+            "succeeded": false,
+            "stock_vm_cu": 22829,
+            "stock_entry_cu": 22829,
+            "stock_inclusive_cu": 22829,
+            "stock_exclusive_cu": 22729,
+            "coverage": "VM log"
+          },
+          {
+            "index": 7,
+            "parent": 6,
+            "program": "3qbR1eZRqXUWroWKKYhbDmR3FfqTHfqSU8zZSxtANzYh",
+            "depth": 4,
+            "entry_remaining_cu": 100,
+            "inclusive_cu": 100,
+            "exclusive_cu": 100,
+            "succeeded": false,
+            "stock_vm_cu": 100,
+            "stock_entry_cu": 100,
+            "stock_inclusive_cu": 100,
+            "stock_exclusive_cu": 100,
+            "coverage": "VM log"
+          }
+        ],
+        "log_truncated": false,
+        "differences": [],
+        "unverified_tree_frames": [],
+        "entry_checked": 4,
+        "inclusive_checked": 4,
+        "exclusive_checked": 3,
+        "profile_frames": 7,
+        "largest_stock_entry_budget": 51150,
+        "requested_heap_bytes": 32768,
+        "own_heap_cu_per_vm": 0
+      },
+      "feature_differences": [],
+      "reference_clock": {
+        "epoch": 0,
+        "epoch_start_timestamp": 0,
+        "leader_schedule_epoch": 0,
+        "slot": 440208000,
+        "unix_timestamp": 0
+      },
+      "validator_clock_after_execution": {
+        "slot": 440208007,
+        "epoch_start_timestamp": 1795779321,
+        "epoch": 1019,
+        "leader_schedule_epoch": 1020,
+        "unix_timestamp": 1795779326
+      },
+      "different_sysvar_data_before_execution": [
+        "SysvarC1ock11111111111111111111111111111111",
+        "SysvarEpochRewards1111111111111111111111111",
+        "SysvarEpochSchedu1e111111111111111111111111",
+        "SysvarFees111111111111111111111111111111111",
+        "SysvarRecentB1ockHashes11111111111111111111",
+        "SysvarS1otHashes111111111111111111111111111",
+        "SysvarS1otHistory11111111111111111111111111",
+        "SysvarStakeHistory1111111111111111111111111"
+      ]
+    },
+    {
+      "name": "Squads transfer hook with 64,000 CU",
+      "slot": 440208007,
+      "signature": "4bWVNkjXEXvfUW72PK7F4bvVGwFWCSjDn7odEEkXbWEh8pVLduTcACua14tD9nChEjMymzijsFFcEspd1pfPt5jN",
+      "input_sha256": "b9cb3f5d7ab2d5fd23c3b5f85d204a37429643f20885c53860c8e15cb26240d8",
+      "program_sha256": {
+        "3qbR1eZRqXUWroWKKYhbDmR3FfqTHfqSU8zZSxtANzYh": "a255b079d07569d5169baeb1637ca3bb6395fa537fe5e0ceed017ec2292f0988",
+        "De1egAFMkMWZSN5rYXRj9CAdheBamobVNubTsi9avR44": "c9f207953dbebc301dc13c127195218c265b1edf7ed745edc512bea5481dbf24",
+        "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf": "6378ea286aa4f9a9766f8ae38f7fbc56d9e05846d2e9ce84cc80b6b31e373a48",
+        "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb": "495e9d7680dd555cb126a6a8e5464af5be9b01f02f2cd70634352722d22e3cad"
+      },
+      "signed_wire_base64": "AbPPTGZuirdz2f5Z5WzyKAR5HjN3btbz6RtApTVj8nzZtAtgQlUbJiF09SCW/632R1gg3vSPxwYf/uYgKy4keQEBAAsViojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAACkfrsadheKhdPaziiFBEePh0mXwCpnuJxLheA5RYKbKErl9Fkh/WQg3/NWXxNtF0O6wEcfLYOOMH7ZPj+RcvcHHxPnEgQikPDQEHfNCVfEsEIaubHJ3+UirsVx7ZaOmFuL/7iIR3dd5EEYd0Ac0UHxCt5eHCYVFnvQl0LR4rtin5dfdDLROp5GIhPjtKbV5ERmzwJLbPpatcQyTvek5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OWuVzBlQOOu5/Nlsylbgqq8xGqc25QKIlW28acmPM2xsftAxS6C77PPERdDFzG0LBbr9/z5OGjQcI14GbVe7KB38Fo+Yxe/6obd5spqfPWJAI2zYdH/KsU/F3I5aYb2awAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGQcHvD7yW9yY7XXLcNYcixBtwkjY72Hh0dscpAAwZGb+UhFzL/7K26csOb57yM5bvF9xJrLEObOkAAAAAGgcTOR+IjaLixVV7Ih68JLvx++7Zso/Uvv2jUrJy3qAbd9uHudY/eGEJdvORszdq2GvxNg7kNJ/69+SjYoYv8FcK2v7S6uK17HrBYb3RpFIo0wZDbBUOME8hwIsD5OMoiBF5J49o2tW3he9FotFqiIbMQ3oW9qKuhXoGwD7qFgioqKioqKioqKioqKioqKioqKioqKioqKioqKioqKioqqnal0iKQk/rzeNmEfGvcsWZO6BecHn3nfBsBzTMSEYO7x3evumjwEj7AxNG37olukwHJKcVaBrqVGCFYJYwVqd1HSKjvnQDpqF2e7x7kESnJt7XPZcwjVeKqjrWSWga9HgKcqIpfWwYngsGJT8ZoSCnhiHwsPz6vs46mVfhP0O8EDAAFAgD6AAAKAgAGDAIAAABYGwAAAAAAAA0TEgIIAAADCQcEAQULDhATEQ8KFAjCCKFXmaQZqw0FEgIIAAoIxEe7sAIjqqU=",
+      "signed_wire_sha256": "f27d16e495251a64c2bb4320c64eb2b4a5876c93883846e96f32cd9e64187ab2",
+      "reference_error": null,
+      "validator_error": null,
+      "reference_cu": 63487,
+      "validator_cu": 63487,
+      "fee": 5000,
+      "unattributed_cu": 0,
+      "checks": {
+        "error": "match",
+        "compute_units": "match",
+        "logs": "match",
+        "fee": "match",
+        "pre_balances": "match",
+        "post_balances": "match",
+        "return_data": "unavailable",
+        "signed_wire": "match",
+        "inner_instructions": "match",
+        "inner_programs_and_depths": "match",
+        "invocations": "match",
+        "post_accounts": "match"
+      },
+      "passed": true,
+      "recorded_return_data": null,
+      "accounts_checked": 15,
+      "post_state_source": "confirmed account reads after signed transaction",
+      "stock_account_changes": {
+        "1117mWrzzrZr312ebPDHu8tbfMwFNvCvMbr6WepCNG": {
+          "lamports_delta": 0,
+          "data_changed": true,
+          "created": false,
+          "closed": false
+        },
+        "2V3BwjfxHZA3qmWQ1VHseH9S349o1nCWvV82iw3Y6k9j": {
+          "lamports_delta": -5000000,
+          "data_changed": true,
+          "created": false,
+          "closed": true
+        },
+        "5hTRhNeD71LkQTdfAev2KunmPQE6Jf4ZfFM4eesQwt3w": {
+          "lamports_delta": 0,
+          "data_changed": true,
+          "created": false,
+          "closed": false
+        },
+        "75DKqvBUErXhSMy6avx3wEoyG1AnkuWycbNTd1hmMDy8": {
+          "lamports_delta": 0,
+          "data_changed": true,
+          "created": false,
+          "closed": false
+        },
+        "AKnL4NNf3DGWZJS6cPknBuEGnVsV4A4m5tgebLHaRSZ9": {
+          "lamports_delta": 14988000,
+          "data_changed": false,
+          "created": false,
+          "closed": false
+        },
+        "Aw5T3GTVvqfJWJmc7ux4mgT8tLvb1LvY8yyTZsb4pyQv": {
+          "lamports_delta": 7000,
+          "data_changed": false,
+          "created": false,
+          "closed": false
+        },
+        "B9N6DvLtdjJBXvKK7r6qDifGYXXKS8cTVg72eLrHHUey": {
+          "lamports_delta": 0,
+          "data_changed": true,
+          "created": false,
+          "closed": false
+        },
+        "ETRkJE4YahygLCgjDykeMWqcLSLm3LYAVQTKk6wauoBN": {
+          "lamports_delta": -10000000,
+          "data_changed": true,
+          "created": false,
+          "closed": true
+        }
+      },
+      "genesis_differences": {},
+      "post_state_differences": {},
+      "frame_oracle": {
+        "frames": [
+          {
+            "index": 0,
+            "parent": null,
+            "program": "ComputeBudget111111111111111111111111111111",
+            "depth": 1,
+            "entry_remaining_cu": 64000,
+            "inclusive_cu": 150,
+            "exclusive_cu": 150,
+            "succeeded": true,
+            "stock_vm_cu": null,
+            "stock_entry_cu": null,
+            "stock_inclusive_cu": null,
+            "stock_exclusive_cu": null,
+            "coverage": "no stock meter line"
+          },
+          {
+            "index": 1,
+            "parent": null,
+            "program": "11111111111111111111111111111111",
+            "depth": 1,
+            "entry_remaining_cu": 63850,
+            "inclusive_cu": 150,
+            "exclusive_cu": 150,
+            "succeeded": true,
+            "stock_vm_cu": null,
+            "stock_entry_cu": null,
+            "stock_inclusive_cu": null,
+            "stock_exclusive_cu": null,
+            "coverage": "no stock meter line"
+          },
+          {
+            "index": 2,
+            "parent": null,
+            "program": "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf",
+            "depth": 1,
+            "entry_remaining_cu": 63700,
+            "inclusive_cu": 55315,
+            "exclusive_cu": 22493,
+            "succeeded": true,
+            "stock_vm_cu": 55315,
+            "stock_entry_cu": 63700,
+            "stock_inclusive_cu": 55315,
+            "stock_exclusive_cu": 22493,
+            "coverage": "VM log"
+          },
+          {
+            "index": 4,
+            "parent": 2,
+            "program": "De1egAFMkMWZSN5rYXRj9CAdheBamobVNubTsi9avR44",
+            "depth": 2,
+            "entry_remaining_cu": 42930,
+            "inclusive_cu": 32822,
+            "exclusive_cu": 8805,
+            "succeeded": true,
+            "stock_vm_cu": 32822,
+            "stock_entry_cu": 42930,
+            "stock_inclusive_cu": 32822,
+            "stock_exclusive_cu": null,
+            "coverage": "VM log"
+          },
+          {
+            "index": 5,
+            "parent": 4,
+            "program": "11111111111111111111111111111111",
+            "depth": 3,
+            "entry_remaining_cu": 37471,
+            "inclusive_cu": 150,
+            "exclusive_cu": 150,
+            "succeeded": true,
+            "stock_vm_cu": null,
+            "stock_entry_cu": null,
+            "stock_inclusive_cu": null,
+            "stock_exclusive_cu": null,
+            "coverage": "no stock meter line"
+          },
+          {
+            "index": 6,
+            "parent": 4,
+            "program": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+            "depth": 3,
+            "entry_remaining_cu": 35379,
+            "inclusive_cu": 23740,
+            "exclusive_cu": 23562,
+            "succeeded": true,
+            "stock_vm_cu": 23740,
+            "stock_entry_cu": 35379,
+            "stock_inclusive_cu": 23740,
+            "stock_exclusive_cu": 23562,
+            "coverage": "VM log"
+          },
+          {
+            "index": 7,
+            "parent": 6,
+            "program": "3qbR1eZRqXUWroWKKYhbDmR3FfqTHfqSU8zZSxtANzYh",
+            "depth": 4,
+            "entry_remaining_cu": 12650,
+            "inclusive_cu": 178,
+            "exclusive_cu": 178,
+            "succeeded": true,
+            "stock_vm_cu": 178,
+            "stock_entry_cu": 12650,
+            "stock_inclusive_cu": 178,
+            "stock_exclusive_cu": 178,
+            "coverage": "VM log"
+          },
+          {
+            "index": 8,
+            "parent": 4,
+            "program": "De1egAFMkMWZSN5rYXRj9CAdheBamobVNubTsi9avR44",
+            "depth": 3,
+            "entry_remaining_cu": 10255,
+            "inclusive_cu": 127,
+            "exclusive_cu": 127,
+            "succeeded": true,
+            "stock_vm_cu": 127,
+            "stock_entry_cu": 10255,
+            "stock_inclusive_cu": 127,
+            "stock_exclusive_cu": 127,
+            "coverage": "VM log"
+          },
+          {
+            "index": 3,
+            "parent": null,
+            "program": "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf",
+            "depth": 1,
+            "entry_remaining_cu": 8385,
+            "inclusive_cu": 7872,
+            "exclusive_cu": 7872,
+            "succeeded": true,
+            "stock_vm_cu": 7872,
+            "stock_entry_cu": 8385,
+            "stock_inclusive_cu": 7872,
+            "stock_exclusive_cu": 7872,
+            "coverage": "VM log"
+          }
+        ],
+        "log_truncated": false,
+        "differences": [],
+        "unverified_tree_frames": [],
+        "entry_checked": 6,
+        "inclusive_checked": 6,
+        "exclusive_checked": 5,
+        "profile_frames": 9,
+        "largest_stock_entry_budget": 63700,
+        "requested_heap_bytes": 32768,
+        "own_heap_cu_per_vm": 0
+      },
+      "feature_differences": [],
+      "reference_clock": {
+        "epoch": 0,
+        "epoch_start_timestamp": 0,
+        "leader_schedule_epoch": 0,
+        "slot": 440208000,
+        "unix_timestamp": 0
+      },
+      "validator_clock_after_execution": {
+        "slot": 440208007,
+        "epoch_start_timestamp": 1795779341,
+        "epoch": 1019,
+        "leader_schedule_epoch": 1020,
+        "unix_timestamp": 1795779346
+      },
+      "different_sysvar_data_before_execution": [
+        "SysvarC1ock11111111111111111111111111111111",
+        "SysvarEpochRewards1111111111111111111111111",
+        "SysvarEpochSchedu1e111111111111111111111111",
+        "SysvarFees111111111111111111111111111111111",
+        "SysvarRecentB1ockHashes11111111111111111111",
+        "SysvarS1otHashes111111111111111111111111111",
+        "SysvarS1otHistory11111111111111111111111111",
+        "SysvarStakeHistory1111111111111111111111111"
+      ]
+    }
+  ]
+}

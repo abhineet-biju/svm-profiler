@@ -1,0 +1,201 @@
+{
+  "version": 1,
+  "name": "Squads v4 subscription transfer with hook success",
+  "payer": "AKnL4NNf3DGWZJS6cPknBuEGnVsV4A4m5tgebLHaRSZ9",
+  "programs": [
+    {
+      "id": "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf",
+      "elf": "squads_multisig_program.so"
+    },
+    {
+      "id": "De1egAFMkMWZSN5rYXRj9CAdheBamobVNubTsi9avR44",
+      "elf": "subscriptions_program.so"
+    },
+    {
+      "id": "3qbR1eZRqXUWroWKKYhbDmR3FfqTHfqSU8zZSxtANzYh",
+      "elf": "transfer_hook_example.so"
+    }
+  ],
+  "accounts": [
+    {
+      "address": "11157t3sqMV725NVRLrVQbAu98Jjfk1uCKehJnXXQs",
+      "data": "AQAAAIE5dw6ofRdfVqNUZsNMfszLjYqRtO43ol32D1uPybOUAMqaOwAAAAAGAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQ4AQACBOXcOqH0XX1ajVGbDTH7My42KkbTuN6Jd9g9bj8mzlCoqKioqKioqKioqKioqKioqKioqKioqKioqKioqKioq",
+      "lamports": 1838960,
+      "owner": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+      "rent_epoch": 0
+    },
+    {
+      "address": "1117mWrzzrZr312ebPDHu8tbfMwFNvCvMbr6WepCNG",
+      "data": "AA==",
+      "lamports": 655320,
+      "owner": "3qbR1eZRqXUWroWKKYhbDmR3FfqTHfqSU8zZSxtANzYh",
+      "rent_epoch": 0
+    },
+    {
+      "address": "2TwmX97gtWbnqYHS3SL44NRiBLT1XMxRMJ1kabcGpx9P",
+      "data": "aSVlxUv7ZhqQAAAABAAAAAAAAAACkfrsadheKhdPaziiFBEePh0mXwCpnuJxLheA5QABALvHd6+6aPASPsDE0bfuiW6TAckpxVoGupUYIVgljBWpAACGAQ9UcmFuc2ZlckNvbnRleHQDAwAAAAAAAAAAAAAAAAAAAAEBBnBvbGljeQMBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "lamports": 1442720,
+      "owner": "3qbR1eZRqXUWroWKKYhbDmR3FfqTHfqSU8zZSxtANzYh",
+      "rent_epoch": 0
+    },
+    {
+      "address": "5hTRhNeD71LkQTdfAev2KunmPQE6Jf4ZfFM4eesQwt3w",
+      "data": "AgH+gTl3Dqh9F19Wo1Rmw0x+zMuNipG07jeiXfYPW4/Js5SKiOPddAnxlf1S2y08ul1yymcJvx2UEhvzdIgBtA9vXIE5dw6ofRdfVqNUZsNMfszLjYqRtO43ol32D1uPybOUAKxlGwAAAADfwWj5jF7/qht3mymp89YkAjbNh0f8qxT8XcjlphvZrAAAAAGQcHvD7yW9yY7XXLcNYcixBtwkjY72Hh0dscpAgPD6AgAAAAAAV4b0AAAAAA==",
+      "lamports": 1600200,
+      "owner": "De1egAFMkMWZSN5rYXRj9CAdheBamobVNubTsi9avR44",
+      "rent_epoch": 18446744073709551615
+    },
+    {
+      "address": "75DKqvBUErXhSMy6avx3wEoyG1AnkuWycbNTd1hmMDy8",
+      "data": "AAAAAZBwe8PvJb3Jjtdctw1hyLEG3CSNjvYeHR2xykCKiOPddAnxlf1S2y08ul1yymcJvx2UEhvzdIgBtA9vXAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAg8AAQAA",
+      "lamports": 1518920,
+      "owner": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+      "rent_epoch": 0
+    },
+    {
+      "address": "AKnL4NNf3DGWZJS6cPknBuEGnVsV4A4m5tgebLHaRSZ9",
+      "data": "",
+      "lamports": 100000000,
+      "owner": "11111111111111111111111111111111",
+      "rent_epoch": 18446744073709551615
+    },
+    {
+      "address": "B9N6DvLtdjJBXvKK7r6qDifGYXXKS8cTVg72eLrHHUey",
+      "data": "AAAAAZBwe8PvJb3Jjtdctw1hyLEG3CSNjvYeHR2xykCBOXcOqH0XX1ajVGbDTH7My42KkbTuN6Jd9g9bj8mzlADh9QUAAAAAAQAAAN/BaPmMXv+qG3ebKanz1iQCNs2HR/yrFPxdyOWmG9msAQAAAAAAAAAAAAAAAP//////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAg8AAQAA",
+      "lamports": 1518920,
+      "owner": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+      "rent_epoch": 18446744073709551615
+    },
+    {
+      "address": "Ftn9Qj6PanxJvkYKuYhvmS6ktRBjGkA8rhMdyVaJDtcL",
+      "data": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w=",
+      "lamports": 812800,
+      "owner": "3qbR1eZRqXUWroWKKYhbDmR3FfqTHfqSU8zZSxtANzYh",
+      "rent_epoch": 0
+    },
+    {
+      "address": "G4SyEBfaiDLEJn7U3ztGGo9t5HXjA7G8LToSr33UATfH",
+      "data": "AIE5dw6ofRdfVqNUZsNMfszLjYqRtO43ol32D1uPybOUAAAAAZBwe8PvJb3Jjtdctw1hyLEG3CSNjvYeHR2xykCBOXcOqH0XX1ajVGbDTH7My42KkbTuN6Jd9g9bj8mzlPsArGUbAAAAAA==",
+      "lamports": 1188720,
+      "owner": "De1egAFMkMWZSN5rYXRj9CAdheBamobVNubTsi9avR44",
+      "rent_epoch": 18446744073709551615
+    },
+    {
+      "address": "CUREzfdu1VLX67FZLybRGDy6BfsfzBtn8Yt1pGH4Ye9x",
+      "owner": "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf",
+      "lamports": 5000000,
+      "data": "4HR5ukShT+ztSSjGKNHCxurpAziQWZVhKVknOlxj+TY2wUYUrIc30QAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAQAAAAAAAAAAAAAAAAAAAAGKiOPddAnxlf1S2y08ul1yymcJvx2UEhvzdIgBtA9vXP0BAAAAiojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wH"
+    },
+    {
+      "address": "2V3BwjfxHZA3qmWQ1VHseH9S349o1nCWvV82iw3Y6k9j",
+      "owner": "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf",
+      "lamports": 5000000,
+      "data": "Gl69u3SINSGqdqXSIpCT+vN42YR8a9yxZk7oF5wefed8GwHNMxIRgwEAAAAAAAAAAwAAAAAAAAAA/wEAAACKiOPddAnxlf1S2y08ul1yymcJvx2UEhvzdIgBtA9vXAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+    },
+    {
+      "address": "ETRkJE4YahygLCgjDykeMWqcLSLm3LYAVQTKk6wauoBN",
+      "owner": "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf",
+      "lamports": 10000000,
+      "data": "qPqiZFEOos+qdqXSIpCT+vN42YR8a9yxZk7oF5wefed8GwHNMxIRg4qI4910CfGV/VLbLTy6XXLKZwm/HZQSG/N0iAG0D29cAQAAAAAAAAD/AP0AAAAAAQEGDwAAAIqI4910CfGV/VLbLTy6XXLKZwm/HZQSG/N0iAG0D29cRcvcHHxPnEgQikPDQEHfNCVfEsEIaubHJ3+UirsVx7bfwWj5jF7/qht3mymp89YkAjbNh0f8qxT8XcjlphvZrJa5XMGVA467n82WzKVuCqrzEapzblAoiVbbxpyY8zbGWjphbi/+4iEd3XeRBGHdAHNFB8QreXhwmFRZ70JdC0cAAAACkfrsadheKhdPaziiFBEePh0mXwCpnuJxLheA5Yrtin5dfdDLROp5GIhPjtKbV5ERmzwJLbPpatcQyTveAAAAAZBwe8PvJb3Jjtdctw1hyLEG3CSNjvYeHR2xykAG3fbh7nWP3hhCXbzkbM3athr8TYO5DSf+vfko2KGL/CIEXknj2ja1beF70Wi0WqIhsxDehb2oq6FegbAPuoWCu8d3r7po8BI+wMTRt+6JbpMBySnFWga6lRghWCWMFakqKioqKioqKioqKioqKioqKioqKioqKioqKioqKioqKhXCtr+0uritex6wWG90aRSKNMGQ2wVDjBPIcCLA+TjKAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADdR0io750A6ahdnu8e5BEpybe1z2XMI1Xiqo61kloGvQEAAAAKEAAAAAECAwQHCAAJCgsMBQoGDQ5JAAAABICWmAAAAAAAgTl3Dqh9F19Wo1Rmw0x+zMuNipG07jeiXfYPW4/Js5QAAAABkHB7w+8lvcmO11y3DWHIsQbcJI2O9h4dHbHKQAAAAAA="
+    }
+  ],
+  "instructions": [
+    {
+      "program_id": "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf",
+      "accounts": [
+        {
+          "address": "CUREzfdu1VLX67FZLybRGDy6BfsfzBtn8Yt1pGH4Ye9x"
+        },
+        {
+          "address": "2V3BwjfxHZA3qmWQ1VHseH9S349o1nCWvV82iw3Y6k9j",
+          "writable": true
+        },
+        {
+          "address": "ETRkJE4YahygLCgjDykeMWqcLSLm3LYAVQTKk6wauoBN"
+        },
+        {
+          "address": "AKnL4NNf3DGWZJS6cPknBuEGnVsV4A4m5tgebLHaRSZ9",
+          "signer": true
+        },
+        {
+          "address": "AKnL4NNf3DGWZJS6cPknBuEGnVsV4A4m5tgebLHaRSZ9",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "address": "5hTRhNeD71LkQTdfAev2KunmPQE6Jf4ZfFM4eesQwt3w",
+          "writable": true
+        },
+        {
+          "address": "G4SyEBfaiDLEJn7U3ztGGo9t5HXjA7G8LToSr33UATfH",
+          "writable": true
+        },
+        {
+          "address": "B9N6DvLtdjJBXvKK7r6qDifGYXXKS8cTVg72eLrHHUey",
+          "writable": true
+        },
+        {
+          "address": "75DKqvBUErXhSMy6avx3wEoyG1AnkuWycbNTd1hmMDy8",
+          "writable": true
+        },
+        {
+          "address": "1117mWrzzrZr312ebPDHu8tbfMwFNvCvMbr6WepCNG",
+          "writable": true
+        },
+        {
+          "address": "AMKLzjMX3A8mXTqDqCJgSXXD2F5629v7mQKuaksZChcR",
+          "writable": true
+        },
+        {
+          "address": "11157t3sqMV725NVRLrVQbAu98Jjfk1uCKehJnXXQs"
+        },
+        {
+          "address": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+        },
+        {
+          "address": "3Hnj4BYoDgtpBuqXfiy7Y8cNa3jXaNd4oqgSXBzkMcH7"
+        },
+        {
+          "address": "De1egAFMkMWZSN5rYXRj9CAdheBamobVNubTsi9avR44"
+        },
+        {
+          "address": "3qbR1eZRqXUWroWKKYhbDmR3FfqTHfqSU8zZSxtANzYh"
+        },
+        {
+          "address": "2TwmX97gtWbnqYHS3SL44NRiBLT1XMxRMJ1kabcGpx9P"
+        },
+        {
+          "address": "11111111111111111111111111111111"
+        },
+        {
+          "address": "Ftn9Qj6PanxJvkYKuYhvmS6ktRBjGkA8rhMdyVaJDtcL"
+        }
+      ],
+      "data": "wgihV5mkGas="
+    },
+    {
+      "program_id": "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf",
+      "accounts": [
+        {
+          "address": "CUREzfdu1VLX67FZLybRGDy6BfsfzBtn8Yt1pGH4Ye9x"
+        },
+        {
+          "address": "2V3BwjfxHZA3qmWQ1VHseH9S349o1nCWvV82iw3Y6k9j",
+          "writable": true
+        },
+        {
+          "address": "ETRkJE4YahygLCgjDykeMWqcLSLm3LYAVQTKk6wauoBN",
+          "writable": true
+        },
+        {
+          "address": "AKnL4NNf3DGWZJS6cPknBuEGnVsV4A4m5tgebLHaRSZ9",
+          "writable": true
+        },
+        {
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "data": "xEe7sAIjqqU="
+    }
+  ]
+}

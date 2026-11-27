@@ -29,11 +29,12 @@ pub struct InvocationCharge {
     pub frame_index: usize,
     pub parent_index: Option<usize>,
     pub program_id: String,
-    pub entry_remaining_cu: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub entry_remaining_cu: Option<u64>,
     pub inclusive_cu: u64,
     /// Agave's heap setup charge if this dispatch enters the guest VM.
-    #[serde(default)]
-    pub guest_heap_cost: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub guest_heap_cost: Option<u64>,
     /// Whether the builtin dispatcher returned success for this invocation.
     pub succeeded: bool,
     /// Typed error returned by the native loader, when present. The guest's
@@ -248,9 +249,9 @@ fn observe_builtin(mut address: VmAddress, a: u64, b: u64, c: u64, d: u64, e: u6
                         frame_index,
                         parent_index,
                         program_id: program.to_string(),
-                        entry_remaining_cu: before,
+                        entry_remaining_cu: Some(before),
                         inclusive_cu,
-                        guest_heap_cost,
+                        guest_heap_cost: Some(guest_heap_cost),
                         succeeded,
                         instruction_error,
                         vm_error,
