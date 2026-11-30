@@ -9,7 +9,8 @@ use crate::{
     view::program_name,
 };
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
 pub enum FlameKind {
     Transaction,
     Invocation,
@@ -24,6 +25,7 @@ pub enum FlameKind {
 pub struct FlameNode {
     pub label: String,
     pub kind: FlameKind,
+    pub frame: Option<usize>,
     /// Charged directly to this stack. Guest self cost excludes the syscall child blocks.
     pub self_cu: u64,
     pub inclusive_cu: u64,
@@ -39,6 +41,7 @@ impl FlameNode {
         Self {
             label,
             kind,
+            frame: None,
             self_cu: cu,
             inclusive_cu: cu,
             invocation_self_cu: None,
@@ -280,6 +283,7 @@ pub fn graph(profile: &Profile) -> Result<FlameNode> {
             frame.index
         );
         tree.nodes[index].boundary = frame.inclusive_cu;
+        tree.nodes[index].node.frame = Some(frame.index);
         tree.nodes[index].node.invocation_self_cu = frame.exclusive_cu;
         tree.nodes[index].node.succeeded = frame.succeeded;
         tree.invocation(index, frame, &mut child_sites)?;

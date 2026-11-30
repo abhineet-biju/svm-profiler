@@ -49,9 +49,14 @@ Keep the unstripped linker output from the same build as the deployable ELF. For
 ## Flame graphs
 
 ```sh
+svm-profiler profile --html report.html
 svm-profiler profile --flamegraph compute.svg
 svm-profiler profile --folded compute.folded
 ```
+
+Open `report.html` in a browser to inspect the transaction offline. The invocation tree, flame graph and function table open on the invocation with the highest measured self CU. Select a program to see its charges and parent. Click the transaction status to inspect the deepest recorded failure, or the transaction receipt when there is no failed frame. The selector above the function table also opens source sites, syscalls, phases, logs, accounts, coverage and replay provenance.
+
+In **CPI first**, each program sits under its invoking program. Guest and syscall blocks show the work within that invocation. Choose **Call stacks** to see the CPI under the guest call and syscall that dispatched it, where the trace captured that link. Each block spans its share of compute units within the current zoom. Percentages use the full transaction total. Double-click a block to zoom in, or select an invocation and press **F**. **Esc** restores the full transaction.
 
 Open the SVG directly in a browser to explore the measured CU. A block’s width includes its descendants. Child program invocations sit under the guest function and CPI syscall that dispatched them when the trace records that link. Guest widths count funded instructions, syscall self widths use exclusive host charges, and VM heap setup is separated from the remaining runtime cost. Stripped functions retain their ELF entry PCs. The folded file exports the same tree as semicolon-delimited stacks with positive exclusive CU weights.
 

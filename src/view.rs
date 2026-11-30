@@ -1,6 +1,11 @@
 //! Profile display labels and self-contained HTML reports.
 
-use crate::profile::Profile;
+use serde::Serialize;
+
+use crate::{
+    flame::{FlameKind, FlameNode},
+    profile::Profile,
+};
 
 const PROGRAM_NAMES: &[(&str, &str)] = &[
     ("11111111111111111111111111111111", "System"),
@@ -82,21 +87,63 @@ pub fn units(cu: u64) -> String {
     grouped
 }
 
-/// Render an offline HTML report with the profile data embedded in the file.
-pub fn html(profile: &Profile) -> anyhow::Result<String> {
-    // A script element's raw text ends at </script>, even when its type is
-    // application/json. Escape markup inside program-controlled strings.
-    let data = serde_json::to_string(profile)?
+#[derive(Serialize)]
+struct StackRecord<'a> {
+    label: &'a str,
+    kind: FlameKind,
+    parent: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    frame: Option<usize>,
+    direct: String,
+}
+
+fn stack_records<'a>(node: &'a FlameNode, parent: Option<usize>, rows: &mut Vec<StackRecord<'a>>) {
+    let index = rows.len();
+    rows.push(StackRecord {
+        label: &node.label,
+        kind: node.kind,
+        parent,
+        frame: node.frame,
+        direct: node.self_cu.to_string(),
+    });
+    for child in &node.children {
+        stack_records(child, Some(index), rows);
+    }
+}
+
+fn script_json(value: &impl Serialize) -> serde_json::Result<String> {
+    // Raw script text ends at </script>, including in application/json elements.
+    Ok(serde_json::to_string(value)?
         .replace('<', "\\u003c")
         .replace('>', "\\u003e")
-        .replace('&', "\\u0026");
-    Ok(include_str!("view.html")
-        .replacen(
-            "{{PROGRAM_NAMES}}",
-            &serde_json::to_string(PROGRAM_NAMES)?,
-            1,
-        )
-        .replacen("{{PROFILE_JSON}}", &data, 1))
+        .replace('&', "\\u0026"))
+}
+
+/// Render an offline HTML report with the profile data embedded in the file.
+pub fn html(profile: &Profile) -> anyhow::Result<String> {
+    let root = crate::flame::graph(profile)?;
+    let mut records = Vec::new();
+    stack_records(&root, None, &mut records);
+    let mut template = include_str!("view.html");
+    let mut page = String::new();
+    while let Some((before, rest)) = template.split_once("{{") {
+        let (key, after) = rest.split_once("}}").expect("closed report placeholder");
+        page.push_str(before);
+        match key {
+            "REPORT_CSS" => page.push_str(include_str!("report.css")),
+            "PROFILE_JSON" => page.push_str(&script_json(profile)?),
+            "FLAME_JSON" => page.push_str(&script_json(&records)?),
+            "PROGRAM_NAMES" => page.push_str(&script_json(&PROGRAM_NAMES)?),
+            "INSPECTOR_JS" => page.push_str(include_str!("report_inspector.js")),
+            "FLAME_JS" => page.push_str(include_str!("report_flame.js")),
+            "TABLES_JS" => page.push_str(include_str!("report_tables.js")),
+            "APP_JS" => page.push_str(include_str!("report.js")),
+            _ => anyhow::bail!("unknown report placeholder: {key}"),
+        }
+        template = after;
+    }
+    page.push_str(template);
+    Ok(page)
 }
 
 #[cfg(test)]
@@ -109,7 +156,7 @@ mod tests {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures");
         let fixture = Fixture::load(&dir.join("create-ata.json"))?;
         let mut report = profile(&fixture, &dir)?;
-        report.name = "report </script> & <program>".to_owned();
+        report.name = "report </script> & <program> {{FLAME_JSON}}".to_owned();
         let page = super::html(&report)?;
         let raw = page
             .split_once(r#"<script id="data" type="application/json">"#)
@@ -122,6 +169,22 @@ mod tests {
         let data: serde_json::Value = serde_json::from_str(raw)?;
         assert_eq!(data["name"], report.name);
         assert_eq!(data["transaction_cu"], report.transaction_cu);
+        let graph = page
+            .split_once(r#"<script id="flame-data" type="application/json">"#)
+            .expect("report has a flame graph")
+            .1
+            .split_once("</script>")
+            .expect("flame data element is closed")
+            .0;
+        assert!(!graph.contains('<'));
+        let rows: Vec<serde_json::Value> = serde_json::from_str(graph)?;
+        assert_eq!(rows[0]["label"], format!("Transaction · {}", report.name));
+        assert!(rows.iter().any(|row| row["frame"] == 0));
+        let total: u64 = rows
+            .iter()
+            .map(|row| row["direct"].as_str().unwrap().parse::<u64>().unwrap())
+            .sum();
+        assert_eq!(total, report.transaction_cu);
         Ok(())
     }
 }

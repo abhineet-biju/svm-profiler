@@ -242,6 +242,7 @@ mod tests {
         let mut root = FlameNode {
             label: "a</title><script>&\u{0}b".into(),
             kind: FlameKind::Transaction,
+            frame: None,
             self_cu: 0,
             inclusive_cu: 0,
             invocation_self_cu: None,
@@ -257,6 +258,7 @@ mod tests {
         root.children.push(FlameNode {
             label: "one".into(),
             kind: FlameKind::Guest,
+            frame: None,
             self_cu: 1,
             inclusive_cu: 1,
             invocation_self_cu: None,
