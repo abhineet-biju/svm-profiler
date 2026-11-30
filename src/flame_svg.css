@@ -1,0 +1,27 @@
+text { font: 13px system-ui, sans-serif; fill: #262724 }
+.heading { font-size: 26px; font-weight: 650; letter-spacing: -.5px }
+.kicker { font-size: 10px; font-weight: 650; letter-spacing: 1.6px; fill: #68655d }
+.total { font: 600 24px ui-monospace, monospace; font-variant-numeric: tabular-nums }
+.name, .tick, #detail { font: 12px ui-monospace, monospace }
+.name, .legend, .tick { fill: #534f49 }
+.rule { stroke: #c6c1b7; stroke-width: 1; fill: none }
+.invocation { fill: #e3995a }
+.guest { fill: #f1c58f }
+.syscall { fill: #e1b95e }
+.runtime { fill: #a9bdc1 }
+.unattributed { fill: #cec9c1 }
+.frame.invocation.failed { fill: #d98e6c }
+.frame.transaction.failed { fill: #584139 }
+.transaction { fill: #414641 }
+.frame { cursor: zoom-in }
+.frame rect { stroke: #faf9f5; stroke-width: .7 }
+.frame text { font: 11px ui-monospace, monospace; pointer-events: none }
+.transaction text { fill: white }
+.frame:hover rect, .frame:focus rect { stroke: #252b28; stroke-width: 2 }
+.frame:focus, #reset:focus { outline: none }
+#reset { cursor: pointer }
+#reset rect { fill: #faf9f5; stroke: #aaa398 }
+#reset text { font-size: 12px }
+#reset:hover rect, #reset:focus rect { stroke: #252b28; stroke-width: 2 }
+
+#reset[aria-disabled="true"] { opacity: .5; pointer-events: none }

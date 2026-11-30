@@ -3,6 +3,8 @@
 pub mod archive;
 pub mod diff;
 pub mod fixture;
+pub mod flame;
+pub mod flame_svg;
 mod functions;
 pub mod meter;
 pub mod phases;

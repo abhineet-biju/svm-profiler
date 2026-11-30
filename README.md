@@ -46,6 +46,15 @@ A fixture for Anchor, Pinocchio or native Rust can refer to a release ELF by rel
 
 Keep the unstripped linker output from the same build as the deployable ELF. For source lines, build with release debuginfo enabled, for example `CARGO_PROFILE_RELEASE_DEBUG=2 CARGO_PROFILE_RELEASE_STRIP=none cargo build-sbf --debug`. Check the unstripped artifact for `.debug_line`. A name-only symbol table can recover function names. A separated debug file requires a matching build ID or GNU debuglink when its code bytes are absent. The optional source root supplies working-tree text for display. The meter always runs the specified executable.
 
+## Flame graphs
+
+```sh
+svm-profiler profile --flamegraph compute.svg
+svm-profiler profile --folded compute.folded
+```
+
+Open the SVG directly in a browser to explore the measured CU. A block’s width includes its descendants. Child program invocations sit under the guest function and CPI syscall that dispatched them when the trace records that link. Guest widths count funded instructions, syscall self widths use exclusive host charges, and VM heap setup is separated from the remaining runtime cost. Stripped functions retain their ELF entry PCs. The folded file exports the same tree as semicolon-delimited stacks with positive exclusive CU weights.
+
 ## Terminal reports
 
 Run `profile` for a plain-text report that you can scroll, pipe or save. Use `--top 0` for the CPI tree without the rankings. Add `--tui` to explore the same execution interactively.

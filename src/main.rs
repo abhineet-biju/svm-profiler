@@ -48,6 +48,12 @@ enum Command {
         /// Write an interactive, self-contained HTML report.
         #[arg(long, value_name = "FILE", conflicts_with_all = ["output","format","top"])]
         html: Option<PathBuf>,
+        /// Write a zoomable SVG flame graph weighted by measured compute units.
+        #[arg(long, value_name = "FILE", conflicts_with_all = ["html", "folded", "tui", "frame", "logs", "output", "format", "top"])]
+        flamegraph: Option<PathBuf>,
+        /// Export charged CU as folded call stacks for external flame graph viewers.
+        #[arg(long, value_name = "FILE", conflicts_with_all = ["html", "tui", "frame", "logs", "output", "format", "top"])]
+        folded: Option<PathBuf>,
         /// Include working-tree Rust excerpts from this directory.
         #[arg(long, value_name = "DIR")]
         source_root: Option<PathBuf>,
@@ -210,6 +216,8 @@ fn execute(command: Command) -> Result<ExitCode> {
             fixture: supplied,
             set_default,
             html,
+            flamegraph,
+            folded,
             tui,
             frame,
             logs,
@@ -257,6 +265,15 @@ fn execute(command: Command) -> Result<ExitCode> {
             }
             if let Some(path) = html {
                 write_output(Some(&path), svm_profiler::view::html(&p)?.as_bytes())?;
+            } else if let Some(path) = flamegraph {
+                let graph = svm_profiler::flame::graph(&p)?;
+                write_output(
+                    Some(&path),
+                    svm_profiler::flame_svg::render(&graph)?.as_bytes(),
+                )?;
+            } else if let Some(path) = folded {
+                let graph = svm_profiler::flame::graph(&p)?;
+                write_output(Some(&path), graph.folded().as_bytes())?;
             } else if tui {
                 terminal::explore(&p)?;
             } else {

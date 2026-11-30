@@ -60,10 +60,11 @@ fn associated_account_creation_and_rollback_use_the_same_meter_as_the_reference(
 #[test]
 fn failed_cpi_keeps_its_caller_and_its_own_heap_charge_separate() -> Result<()> {
     use base64::{Engine, engine::general_purpose::STANDARD};
-    use svm_profiler::{fixture::FixtureInstruction, profile};
+    use svm_profiler::{fixture::FixtureInstruction, flame, profile};
 
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures");
     let mut fixture = Fixture::load(&dir.join("create-ata.json"))?;
+    fixture.name = "CPI;heap%\n".into();
     fixture.accounts[0].lamports = 900_000;
     fixture.instructions.insert(
         0,
@@ -93,5 +94,41 @@ fn failed_cpi_keeps_its_caller_and_its_own_heap_charge_separate() -> Result<()> 
     assert_eq!(ata.heap_cu, Some(8));
     assert_eq!(native.heap_cu, None);
     assert_eq!(report.unattributed_cu, 0);
+
+    let graph = flame::graph(&report)?;
+    let folded = graph.folded();
+    let mut sum = 0;
+    let mut native_cost = 0;
+    let mut heap_cost = 0;
+    for row in folded.lines() {
+        let (path, cu) = row.rsplit_once(' ').unwrap();
+        let cu: u64 = cu.parse()?;
+        assert!(cu > 0);
+        assert!(path.starts_with("Transaction · CPI%3Bheap%25%0A;"));
+        let stack: Vec<_> = path.split(';').collect();
+        if let Some(depth) = stack
+            .iter()
+            .position(|&s| s == format!("[{}] System", native.index))
+        {
+            assert!(stack[depth - 1].starts_with("syscall sol_invoke_signed_"));
+            assert!(stack[depth - 2].starts_with("guest "));
+            native_cost += cu;
+        }
+        if stack.last() == Some(&"VM heap") {
+            heap_cost += cu;
+        }
+        sum += cu;
+    }
+    assert_eq!(Some(native_cost), native.inclusive_cu);
+    assert_eq!(
+        heap_cost,
+        report
+            .frames
+            .iter()
+            .filter_map(|frame| frame.heap_cu)
+            .sum::<u64>()
+    );
+    assert_eq!(sum, report.transaction_cu);
+    assert_eq!(graph.inclusive_cu, sum);
     Ok(())
 }

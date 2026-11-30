@@ -69,6 +69,19 @@ pub fn program_name(address: &str) -> Option<&'static str> {
         .map(|(_, name)| *name)
 }
 
+/// Format a compute-unit count for display.
+pub fn units(cu: u64) -> String {
+    let digits = cu.to_string();
+    let mut grouped = String::new();
+    for (i, digit) in digits.char_indices() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            grouped.push(',');
+        }
+        grouped.push(digit);
+    }
+    grouped
+}
+
 /// Render an offline HTML report with the profile data embedded in the file.
 pub fn html(profile: &Profile) -> anyhow::Result<String> {
     // A script element's raw text ends at </script>, even when its type is

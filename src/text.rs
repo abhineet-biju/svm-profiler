@@ -9,19 +9,7 @@ use unicode_width::UnicodeWidthStr;
 
 mod detail;
 pub(super) use detail::guest_site;
-pub(super) use svm_profiler::view::program_name;
-
-pub(super) fn units(cu: u64) -> String {
-    let digits = cu.to_string();
-    let mut grouped = String::new();
-    for (i, digit) in digits.char_indices() {
-        if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            grouped.push(',');
-        }
-        grouped.push(digit);
-    }
-    grouped
-}
+pub(super) use svm_profiler::view::{program_name, units};
 
 pub(super) fn safe_line(text: &str) -> Cow<'_, str> {
     if !text.chars().any(char::is_control) {
