@@ -14,7 +14,7 @@ use crossterm::{
 use svm_profiler::profile::{Invocation, Profile, Site};
 use unicode_width::UnicodeWidthStr;
 
-use crate::text::{frame_order, guest_site, program_name, safe_line, units};
+use crate::text::{format_percent, frame_order, guest_site, program_name, safe_line, units};
 
 pub(super) fn explore(profile: &Profile) -> Result<()> {
     terminal::enable_raw_mode()?;
@@ -66,43 +66,58 @@ enum View {
     Syscalls,
     Logs,
     Sites,
+    Phases,
 }
 
-const VIEWS: [(View, &str); 5] = [
+const VIEWS: [(View, &str); 6] = [
     (View::Tree, "1 Tree"),
     (View::Functions, "2 Functions"),
     (View::Syscalls, "3 Syscalls"),
     (View::Logs, "4 Logs"),
     (View::Sites, "5 Sites"),
+    (View::Phases, "6 Phases"),
 ];
 
 struct Explorer<'a> {
     frames: Vec<&'a Invocation>,
     sites: Vec<&'a Site>,
     selected: usize,
+    default_focus: usize,
     view: View,
     top: usize,
     pan: usize,
+    filter: String,
+    filtering: bool,
     color: bool,
 }
 
 impl<'a> Explorer<'a> {
     fn new(profile: &'a Profile) -> Self {
         let frames = frame_order(profile);
-        let selected = profile
+        let default_focus = profile
             .outcome
             .failure_path
             .last()
             .and_then(|id| frames.iter().position(|f| f.index == *id))
             .or_else(|| frames.iter().position(|f| f.succeeded == Some(false)))
+            .or_else(|| {
+                frames
+                    .iter()
+                    .enumerate()
+                    .max_by_key(|(_, f)| f.exclusive_cu.unwrap_or(0))
+                    .map(|(i, _)| i)
+            })
             .unwrap_or(0);
         Self {
             frames,
             sites: Vec::new(),
-            selected,
+            selected: default_focus,
+            default_focus,
             view: View::Tree,
             top: 0,
             pan: 0,
+            filter: String::new(),
+            filtering: false,
             color: std::env::var_os("NO_COLOR").is_none_or(|value| value.is_empty()),
         }
     }
@@ -113,10 +128,37 @@ impl<'a> Explorer<'a> {
         self.pan = 0;
     }
 
+    fn handle_filter_key(&mut self, key: KeyEvent) {
+        match key.code {
+            KeyCode::Enter => self.filtering = false,
+            KeyCode::Esc => {
+                self.filter.clear();
+                self.filtering = false;
+                self.top = 0;
+            }
+            KeyCode::Backspace => {
+                self.filter.pop();
+                self.top = 0;
+            }
+            KeyCode::Char(c) if !key.modifiers.contains(KeyModifiers::CONTROL) => {
+                self.filter.push(c);
+                self.top = 0;
+            }
+            _ => {}
+        }
+    }
+
     fn navigate(&mut self, key: KeyEvent, rows: usize) -> bool {
         use KeyCode::{
             BackTab, Char, Down, End, Enter, Esc, Home, Left, PageDown, PageUp, Right, Tab, Up,
         };
+        if self.filtering {
+            if key.code == Char('c') && key.modifiers.contains(KeyModifiers::CONTROL) {
+                return false;
+            }
+            self.handle_filter_key(key);
+            return true;
+        }
         let previous = self.selected;
         let last_frame = self.frames.len().saturating_sub(1);
         let focus = if self.view == View::Tree {
@@ -125,14 +167,27 @@ impl<'a> Explorer<'a> {
             &mut self.top
         };
         match key.code {
-            Char('q') | Esc => return false,
+            Char('q') => return false,
+            Esc => {
+                if self.filter.is_empty() {
+                    return false;
+                }
+                self.filter.clear();
+                self.top = 0;
+            }
             Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => return false,
+            Char('/') => self.filtering = true,
             Up | Char('k') => *focus = focus.saturating_sub(1),
             Down | Char('j') => *focus = focus.saturating_add(1),
             PageUp => *focus = focus.saturating_sub(rows.max(1)),
             PageDown => *focus = focus.saturating_add(rows.max(1)),
-            Home => *focus = 0,
-            End => *focus = usize::MAX,
+            Home | Char('g') => *focus = 0,
+            End | Char('G') => *focus = usize::MAX,
+            Char('f') => {
+                self.selected = self.default_focus;
+                self.top = 0;
+                self.pan = 0;
+            }
             Char('h') => self.pan = self.pan.saturating_sub(16),
             Char('l') => self.pan = self.pan.saturating_add(16),
             Char('[') | Char(']') => {
@@ -144,7 +199,7 @@ impl<'a> Explorer<'a> {
                 self.top = 0;
                 self.pan = 0;
             }
-            Char(c @ '1'..='5') => self.select_view(VIEWS[(c as u8 - b'1') as usize].0),
+            Char(c @ '1'..='6') => self.select_view(VIEWS[(c as u8 - b'1') as usize].0),
             Enter if self.view == View::Tree => self.select_view(View::Functions),
             Tab | Right | BackTab | Left => {
                 let index = VIEWS.iter().position(|(v, _)| *v == self.view).unwrap_or(0);
@@ -202,10 +257,14 @@ impl<'a> Explorer<'a> {
 
         if let Some(f) = frame.filter(|_| self.view != View::Logs && height >= 6) {
             header.push(format!(
-                "Frame [{}]  {}  ·  {} total CU  ·  {} self CU",
+                "Frame [{}]  {}  ·  {} total CU ({})  ·  {} self CU",
                 f.index,
                 program_name(&f.program).unwrap_or("Program"),
                 count(f.inclusive_cu),
+                f.inclusive_cu.map_or_else(
+                    || "—".into(),
+                    |cu| format_percent(cu, profile.transaction_cu)
+                ),
                 count(f.exclusive_cu)
             ));
             if height >= 14 {
@@ -235,122 +294,160 @@ impl<'a> Explorer<'a> {
                 header.push(format!("Failed  {}{at}", failure.error));
             }
         }
+        if self.filtering || !self.filter.is_empty() {
+            let cursor = if self.filtering { "_" } else { "" };
+            header.push(format!("Filter: /{}{} (Esc clears)", self.filter, cursor));
+        }
         header
     }
 
-    fn table(
+    fn all_rows(
         &self,
         profile: &Profile,
         frame: Option<&Invocation>,
-    ) -> (&'static str, usize, &'static str) {
-        match self.view {
+    ) -> (&'static str, Vec<String>, &'static str) {
+        let (columns, rows, empty) = match self.view {
             View::Tree => (
-                " Total CU    Self CU   CPI tree",
-                self.frames.len(),
+                " Total CU   Share    Self CU   CPI tree",
+                self.frames
+                    .iter()
+                    .map(|f| {
+                        let name = program_name(&f.program).unwrap_or(&f.program);
+                        let state = if f.succeeded == Some(false) {
+                            " · failed"
+                        } else {
+                            ""
+                        };
+                        let depth = f.depth.saturating_sub(1);
+                        let share = f.inclusive_cu.map_or_else(
+                            || "—".into(),
+                            |cu| format_percent(cu, profile.transaction_cu),
+                        );
+                        format!(
+                            "{:>9}  {:>6}  {:>9}   {}[{}] {name}{state}",
+                            count(f.inclusive_cu),
+                            share,
+                            count(f.exclusive_cu),
+                            "  ".repeat(depth),
+                            f.index
+                        )
+                    })
+                    .collect(),
                 "No invocations were recorded.",
             ),
             View::Functions => (
                 "  Self CU   Total CU    Calls   Entry PC   Function",
-                frame.map_or(0, |f| f.functions.len()),
+                frame
+                    .map(|f| {
+                        f.functions
+                            .iter()
+                            .map(|fun| {
+                                format!(
+                                    "{:>9}  {:>9}  {:>7}  {:>9}   {}",
+                                    units(fun.guest_cu + fun.syscall_cu),
+                                    units(fun.inclusive_cu),
+                                    units(fun.calls),
+                                    fun.entry_pc,
+                                    fun.name.as_deref().unwrap_or("Unnamed function")
+                                )
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default(),
                 "No guest functions recorded for this invocation.",
-            ),
-            View::Sites => (
-                "  Self CU   Guest CU   Syscall CU   Source or PC",
-                self.sites.len(),
-                "No guest source or PC groups recorded for this invocation.",
             ),
             View::Syscalls => (
                 "  Self CU   Total CU        PC   Syscall",
-                frame.map_or(0, |f| f.syscalls.len()),
+                frame
+                    .map(|f| {
+                        f.syscalls
+                            .iter()
+                            .map(|call| {
+                                let c = &call.charge;
+                                let pc = c.pc.map_or_else(|| "—".to_owned(), |v| v.to_string());
+                                let mut row = format!(
+                                    "{:>9}  {:>9}  {pc:>8}   {}",
+                                    count(c.exclusive_cu),
+                                    units(c.inclusive_cu),
+                                    c.name
+                                );
+                                if let Some(error) = &c.error {
+                                    row.push_str(" · ");
+                                    row.push_str(error);
+                                }
+                                row
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default(),
                 "No syscalls recorded for this invocation.",
+            ),
+            View::Sites => (
+                "  Self CU   Guest CU   Syscall CU   Source or PC",
+                frame
+                    .map(|f| {
+                        self.sites
+                            .iter()
+                            .map(|s| {
+                                format!(
+                                    "{:>9}  {:>9}  {:>11}   {}",
+                                    units(s.guest_cu + s.syscall_cu),
+                                    units(s.guest_cu),
+                                    units(s.syscall_cu),
+                                    guest_site(f, s)
+                                )
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default(),
+                "No guest source or PC groups recorded for this invocation.",
+            ),
+            View::Phases => (
+                "  Self CU   Guest CU   Syscall CU   Phase",
+                frame
+                    .map(|f| {
+                        let mut rows: Vec<String> = f
+                            .phases
+                            .rows
+                            .iter()
+                            .map(|p| {
+                                format!(
+                                    "{:>9}  {:>9}  {:>11}   {}",
+                                    units(p.guest_cu + p.syscall_cu),
+                                    units(p.guest_cu),
+                                    units(p.syscall_cu),
+                                    p.name
+                                )
+                            })
+                            .collect();
+                        if let Some(rt) = f.phases.runtime_cu.filter(|&cu| cu > 0) {
+                            rows.push(format!(
+                                "{:>9}  {:>9}  {:>11}   Runtime / unresolved",
+                                units(rt),
+                                "—",
+                                "—"
+                            ));
+                        }
+                        rows
+                    })
+                    .unwrap_or_default(),
+                "No framework phases recorded for this invocation.",
             ),
             View::Logs => (
                 "Transaction logs",
-                profile.logs.len(),
+                profile.logs.clone(),
                 "No transaction logs were recorded.",
             ),
-        }
-    }
-
-    fn visible_rows(
-        &self,
-        profile: &Profile,
-        frame: Option<&Invocation>,
-        end: usize,
-    ) -> Vec<String> {
-        let indices = self.top..end;
-        match self.view {
-            View::Tree => self.frames[indices]
-                .iter()
-                .map(|f| {
-                    let name = program_name(&f.program).unwrap_or(&f.program);
-                    let state = if f.succeeded == Some(false) {
-                        " · failed"
-                    } else {
-                        ""
-                    };
-                    let depth = f.depth.saturating_sub(1);
-                    format!(
-                        "{:>9}  {:>9}   {}[{}] {name}{state}",
-                        count(f.inclusive_cu),
-                        count(f.exclusive_cu),
-                        "  ".repeat(depth),
-                        f.index
-                    )
-                })
-                .collect(),
-            View::Functions => frame
-                .map(|f| &f.functions[indices])
-                .unwrap_or_default()
-                .iter()
-                .map(|f| {
-                    format!(
-                        "{:>9}  {:>9}  {:>7}  {:>9}   {}",
-                        units(f.guest_cu + f.syscall_cu),
-                        units(f.inclusive_cu),
-                        units(f.calls),
-                        f.entry_pc,
-                        f.name.as_deref().unwrap_or("Unnamed function")
-                    )
-                })
-                .collect(),
-            View::Syscalls => frame
-                .map(|f| &f.syscalls[indices])
-                .unwrap_or_default()
-                .iter()
-                .map(|call| {
-                    let c = &call.charge;
-                    let pc = c.pc.map_or_else(|| "—".to_owned(), |v| v.to_string());
-                    let mut row = format!(
-                        "{:>9}  {:>9}  {pc:>8}   {}",
-                        count(c.exclusive_cu),
-                        units(c.inclusive_cu),
-                        c.name
-                    );
-                    if let Some(error) = &c.error {
-                        row.push_str(" · ");
-                        row.push_str(error);
-                    }
-                    row
-                })
-                .collect(),
-            View::Sites => frame
-                .map(|f| {
-                    self.sites[indices]
-                        .iter()
-                        .map(|s| {
-                            format!(
-                                "{:>9}  {:>9}  {:>11}   {}",
-                                units(s.guest_cu + s.syscall_cu),
-                                units(s.guest_cu),
-                                units(s.syscall_cu),
-                                guest_site(f, s)
-                            )
-                        })
-                        .collect()
-                })
-                .unwrap_or_default(),
-            View::Logs => profile.logs[indices].to_vec(),
+        };
+        if self.filter.is_empty() || self.view == View::Tree {
+            (columns, rows, empty)
+        } else {
+            let needle = self.filter.to_ascii_lowercase();
+            let filtered = rows
+                .into_iter()
+                .filter(|row| row.to_ascii_lowercase().contains(&needle))
+                .collect();
+            (columns, filtered, "No rows match the current filter.")
         }
     }
 
@@ -365,7 +462,8 @@ impl<'a> Explorer<'a> {
                 .sort_by_key(|s| std::cmp::Reverse(s.guest_cu + s.syscall_cu));
         }
         let header = self.header(profile, frame, height);
-        let (columns, len, empty) = self.table(profile, frame);
+        let (columns, all, empty) = self.all_rows(profile, frame);
+        let len = all.len();
         let body_height = height.saturating_sub(header.len() + 3);
         if self.view == View::Tree {
             self.top = self
@@ -375,7 +473,7 @@ impl<'a> Explorer<'a> {
         }
         self.top = self.top.min(len.saturating_sub(body_height.max(1)));
         let end = (self.top + body_height).min(len);
-        let body = self.visible_rows(profile, frame, end);
+        let body = &all[self.top..end];
         let available = width.saturating_sub(1);
         let widest = body
             .iter()
@@ -441,12 +539,14 @@ impl<'a> Explorer<'a> {
             )?;
         }
         if height > 0 {
-            let keys = if body_height == 0 {
+            let keys = if self.filtering {
+                "Type to filter   Enter apply   Esc clear"
+            } else if body_height == 0 {
                 "q quit   Enlarge terminal to see rows"
-            } else if width < 60 {
-                "q quit  ↑↓ move  Tab view  [] frame  h/l pan"
+            } else if width < 68 {
+                "q quit  ↑↓ move  Tab view  / filter  [] frame  h/l pan"
             } else {
-                "q quit   ↑↓ move   PgUp/PgDn page   Tab view   [ ] frame   h/l pan"
+                "q quit   ↑↓/gG move   Tab/1-6 view   / filter   f focus   [ ] frame   h/l pan"
             };
             line(height - 1, keys, 0, Attribute::Dim)?;
         }

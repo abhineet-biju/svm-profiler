@@ -1,4 +1,4 @@
-use std::{cmp::Reverse, collections::BTreeMap, fmt::Write as _};
+use std::{borrow::Cow, cmp::Reverse, collections::BTreeMap, fmt::Write as _};
 
 use anyhow::Result;
 use svm_profiler::{
@@ -7,7 +7,7 @@ use svm_profiler::{
     symbols::SourceFrame,
 };
 
-use super::{safe_line, units};
+use super::{format_percent, safe_line, units};
 
 #[derive(Default)]
 struct SyscallTotal {
@@ -31,16 +31,21 @@ impl SyscallTotal {
     fn label(&self, name: &str) -> String {
         let mut label = format!("{} ×{}", safe_line(name), self.calls);
         if self.rounds > 0 {
-            label.push_str(&format!(" · {} PDA rounds", self.rounds));
+            let _ = write!(label, " · {} PDA rounds", self.rounds);
         }
         if self.unmetered > 0 {
-            label.push_str(&format!(" · {} unmetered", self.unmetered));
+            let _ = write!(label, " · {} unmetered", self.unmetered);
         }
         label
     }
 }
 
-pub(super) fn frame_detail(out: &mut String, f: &Invocation, top: usize) -> Result<()> {
+pub(super) fn frame_detail(
+    out: &mut String,
+    f: &Invocation,
+    transaction_cu: u64,
+    top: usize,
+) -> Result<()> {
     let status = match f.succeeded {
         Some(true) => "succeeded",
         Some(false) => "failed",
@@ -57,9 +62,12 @@ pub(super) fn frame_detail(out: &mut String, f: &Invocation, top: usize) -> Resu
     if let Some(parent) = f.parent {
         writeln!(out, "  Caller   [{parent}] · invocation depth {}", f.depth)?;
     }
+    let share = f.inclusive_cu.map_or_else(String::new, |cu| {
+        format!(" ({} of tx)", format_percent(cu, transaction_cu))
+    });
     writeln!(
         out,
-        "  CU       {} total · {} self",
+        "  CU       {} total{share} · {} self",
         cost(f.inclusive_cu),
         cost(f.exclusive_cu)
     )?;
@@ -167,10 +175,16 @@ pub(super) fn rankings(out: &mut String, frames: &[&Invocation], top: usize) -> 
     for &f in frames {
         for fun in &f.functions {
             let calls = if fun.calls == 1 { "call" } else { "calls" };
-            let mut label = format!("PC {} · {} {calls}", fun.entry_pc, units(fun.calls));
-            if let Some(name) = &fun.name {
-                label = format!("{} · {label}", safe_line(name));
-            }
+            let mut label = if let Some(name) = &fun.name {
+                format!(
+                    "{} · PC {} · {} {calls}",
+                    safe_line(name),
+                    fun.entry_pc,
+                    units(fun.calls)
+                )
+            } else {
+                format!("PC {} · {} {calls}", fun.entry_pc, units(fun.calls))
+            };
             if fun.observed_instructions != fun.guest_cu {
                 write!(
                     label,
@@ -236,7 +250,7 @@ pub(crate) fn guest_site(f: &Invocation, site: &Site) -> String {
         .iter()
         .find_map(|s| s.function.as_deref())
         .map(safe_line)
-        .map_or_else(|| "guest".into(), |name| name.into_owned());
+        .map_or_else(|| "guest".into(), Cow::into_owned);
     if let Some((pc, _)) = site.pc_hits.iter().max_by_key(|&(pc, hits)| {
         (
             hits - site.pc_hits_without_guest_cu.get(pc).unwrap_or(&0),
@@ -244,18 +258,19 @@ pub(crate) fn guest_site(f: &Invocation, site: &Site) -> String {
         )
     }) {
         if site.pc_hits.len() == 1 {
-            label.push_str(&format!(" · PC {pc}"));
+            let _ = write!(label, " · PC {pc}");
         } else if site.guest_cu > 0 {
-            label.push_str(&format!(
+            let _ = write!(
+                label,
                 " · {} PCs (hottest guest PC {pc})",
                 site.pc_hits.len()
-            ));
+            );
         } else {
-            label.push_str(&format!(" · {} observed PCs", site.pc_hits.len()));
+            let _ = write!(label, " · {} observed PCs", site.pc_hits.len());
         }
     }
     if let Some(location) = source_location(f, site) {
-        label.push_str(&format!(" · {location}"));
+        let _ = write!(label, " · {location}");
     }
     label
 }

@@ -5,17 +5,17 @@ use svm_profiler::{
     diff,
     profile::{Invocation, Profile},
 };
-use unicode_width::UnicodeWidthStr;
+use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 mod detail;
 pub(super) use detail::guest_site;
-pub(super) use svm_profiler::view::{program_name, units};
+pub(super) use svm_profiler::view::{program_name, signed_units, units};
 
 pub(super) fn safe_line(text: &str) -> Cow<'_, str> {
     if !text.chars().any(char::is_control) {
         return Cow::Borrowed(text);
     }
-    let mut safe = String::new();
+    let mut safe = String::with_capacity(text.len());
     for c in text.chars() {
         if c.is_control() {
             safe.extend(c.escape_default());
@@ -24,6 +24,53 @@ pub(super) fn safe_line(text: &str) -> Cow<'_, str> {
         }
     }
     Cow::Owned(safe)
+}
+
+pub(super) fn format_percent(part: u64, total: u64) -> String {
+    if total == 0 {
+        return "—".into();
+    }
+    let tenths = (u128::from(part) * 1_000 + u128::from(total) / 2) / u128::from(total);
+    format!("{}.{}%", tenths / 10, tenths % 10)
+}
+
+pub(super) fn format_signed_percent(delta: i128, base: u64) -> Option<String> {
+    if base == 0 {
+        return None;
+    }
+    let sign = if delta < 0 { '-' } else { '+' };
+    let tenths = (delta.unsigned_abs() * 1_000 + u128::from(base) / 2) / u128::from(base);
+    Some(format!("{sign}{}.{}%", tenths / 10, tenths % 10))
+}
+
+/// Truncate `text` to at most `max_width` terminal columns (with `…`) and pad with spaces
+/// to exact `max_width` display columns.
+fn write_fitted_column(out: &mut String, text: &str, max_width: usize) {
+    let width = text.width();
+    if width <= max_width {
+        out.push_str(text);
+        for _ in 0..(max_width - width) {
+            out.push(' ');
+        }
+        return;
+    }
+    let target = max_width.saturating_sub(1);
+    let mut used = 0;
+    for ch in text.chars() {
+        let ch_width = ch.width().unwrap_or(0);
+        if used + ch_width > target {
+            break;
+        }
+        out.push(ch);
+        used += ch_width;
+    }
+    if max_width > 0 {
+        out.push('…');
+        used += 1;
+    }
+    for _ in used..max_width {
+        out.push(' ');
+    }
 }
 
 pub(super) fn frame_order(profile: &Profile) -> Vec<&Invocation> {
@@ -53,41 +100,49 @@ pub(super) fn program_label(id: &str) -> Cow<'_, str> {
     }
 }
 
-fn tree(out: &mut String, frames: &[&Invocation], width: usize) -> Result<()> {
+fn tree(out: &mut String, frames: &[&Invocation], total_cu: u64, width: usize) -> Result<()> {
     if frames.is_empty() {
         writeln!(out, "\nNo invocations recorded.")?;
         return Ok(());
     }
     let last: BTreeMap<_, _> = frames.iter().map(|f| (f.parent, f.index)).collect();
-    let heads = ["Total CU", "Self CU", "Guest", "Syscall", "Runtime"];
+    let heads = [
+        "Total CU", "Share", "Self CU", "Guest", "Syscall", "Runtime",
+    ];
     let mut widths = heads.map(str::len);
     let rows: Vec<_> = frames
         .iter()
         .map(|&f| {
+            let share = f
+                .inclusive_cu
+                .map_or_else(|| "—".into(), |cu| format_percent(cu, total_cu));
             let costs = [
-                f.inclusive_cu,
-                f.exclusive_cu,
-                Some(f.guest_cu),
-                Some(f.syscall_cu),
-                f.runtime_cu,
-            ]
-            .map(|v| v.map_or_else(|| "—".into(), units));
-            for (width, cost) in widths.iter_mut().zip(&costs) {
-                *width = (*width).max(cost.width());
+                f.inclusive_cu.map_or_else(|| "—".into(), units),
+                share,
+                f.exclusive_cu.map_or_else(|| "—".into(), units),
+                units(f.guest_cu),
+                units(f.syscall_cu),
+                f.runtime_cu.map_or_else(|| "—".into(), units),
+            ];
+            for (col_width, cost) in widths.iter_mut().zip(&costs) {
+                *col_width = (*col_width).max(cost.width());
             }
             (f, costs)
         })
         .collect();
-    let width = width.clamp(30, 110);
-    let columns = if width >= widths.iter().sum::<usize>() + 10 + 28 {
-        5
+    let width = width.clamp(30, 120);
+    let columns = if width >= widths.iter().sum::<usize>() + 12 + 28 {
+        6
+    } else if width >= widths[..3].iter().sum::<usize>() + 6 + 20 {
+        3
     } else {
         2
     };
     let label_width = width
         .saturating_sub(widths[..columns].iter().sum::<usize>() + 2 * columns)
         .max(6);
-    write!(out, "\n{:<label_width$}", "Invocation")?;
+    out.push('\n');
+    write_fitted_column(out, "Invocation", label_width);
     for (&heading, &size) in heads[..columns].iter().zip(&widths) {
         write!(out, "  {heading:>size$}")?;
     }
@@ -107,11 +162,7 @@ fn tree(out: &mut String, frames: &[&Invocation], width: usize) -> Result<()> {
         }
         let status = if f.succeeded == Some(false) { "! " } else { "" };
         write!(label, "[{}] {status}{}", f.index, program_label(&f.program))?;
-        if label.width() > label_width {
-            label = label.chars().take(label_width - 1).collect();
-            label.push('…');
-        }
-        write!(out, "{label:<label_width$}")?;
+        write_fitted_column(out, &label, label_width);
         for (value, &size) in costs[..columns].iter().zip(&widths) {
             write!(out, "  {value:>size$}")?;
         }
@@ -183,10 +234,10 @@ pub(super) fn display(
         }
     }
     if let Some(f) = selected {
-        detail::frame_detail(&mut out, f, top)?;
+        detail::frame_detail(&mut out, f, p.transaction_cu, top)?;
         detail::rankings(&mut out, &[f], top)?;
     } else {
-        tree(&mut out, &frames, width)?;
+        tree(&mut out, &frames, p.transaction_cu, width)?;
         if p.unattributed_cu > 0 {
             writeln!(
                 out,
@@ -198,9 +249,10 @@ pub(super) fn display(
     }
     writeln!(
         out,
-        "\n{} / {} CU mapped to source lines · {} changed account{}",
+        "\n{} / {} CU ({}) mapped to source lines · {} changed account{}",
         units(p.source_line_cu),
         units(p.transaction_cu),
+        format_percent(p.source_line_cu, p.transaction_cu),
         p.outcome.accounts.len(),
         if p.outcome.accounts.len() == 1 {
             ""
@@ -255,13 +307,15 @@ pub(super) fn display(
 pub(super) fn display_diff(suite: &diff::Suite, top: usize) -> Result<String> {
     let mut out = String::new();
     for r in &suite.fixtures {
+        let pct = format_signed_percent(r.delta_cu, r.before_cu)
+            .map_or_else(String::new, |p| format!(", {p}"));
         writeln!(
             out,
-            "{}   {} → {} CU ({:+})",
+            "{}   {} → {} CU ({}{pct})",
             safe_line(&r.scenario),
-            r.before_cu,
-            r.after_cu,
-            r.delta_cu
+            units(r.before_cu),
+            units(r.after_cu),
+            signed_units(r.delta_cu),
         )?;
         if !r.baseline_observation_differences.is_empty() {
             writeln!(
@@ -285,23 +339,23 @@ pub(super) fn display_diff(suite: &diff::Suite, top: usize) -> Result<String> {
         for c in r.cost_changes.iter().take(top) {
             writeln!(
                 out,
-                "  {:+8} CU  {}  {}  ({} → {} events)",
-                c.delta_cu,
-                c.program,
+                "  {:>10} CU  {}  {}  ({} → {} events)",
+                signed_units(c.delta_cu),
+                program_label(&c.program),
                 safe_line(&c.operation),
-                c.before_events,
-                c.after_events
+                units(c.before_events),
+                units(c.after_events)
             )?;
         }
     }
     if suite.fixtures.len() > 1 {
         writeln!(
             out,
-            "{} fixtures. Change in CU: p50 {:+}, p95 {:+} (nearest rank). Highest candidate cost: {} CU in {}.",
+            "{} fixtures. Change in CU: p50 {}, p95 {} (nearest rank). Highest candidate cost: {} CU in {}.",
             suite.fixtures.len(),
-            suite.p50_delta_cu,
-            suite.p95_delta_cu,
-            suite.highest_candidate_cu,
+            signed_units(suite.p50_delta_cu),
+            signed_units(suite.p95_delta_cu),
+            units(suite.highest_candidate_cu),
             safe_line(&suite.highest_cost_scenario)
         )?;
     }
@@ -330,5 +384,13 @@ mod tests {
         assert!(!report.contains('\x1b'));
         assert!(display(&p, 0, Some(usize::MAX), false, 80).is_err());
         Ok(())
+    }
+
+    #[test]
+    fn wide_unicode_labels_fit_exact_display_width() {
+        let mut out = String::new();
+        write_fitted_column(&mut out, "日本語プログラム", 8);
+        assert_eq!(out.width(), 8);
+        assert!(out.ends_with('…') || out.ends_with("… "));
     }
 }
