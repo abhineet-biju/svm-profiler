@@ -1,4 +1,7 @@
-use std::{collections::BTreeSet, path::Path};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::Path,
+};
 
 use anyhow::{Context, Result, bail, ensure};
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -37,8 +40,119 @@ fn elf_loader(id: &Address) -> bool {
     .contains(id)
 }
 
+fn verify_capture_runtime(
+    svm: &LiteSVM,
+    preset: &LiteSVM,
+    tx: &VersionedTransaction,
+) -> Result<()> {
+    ensure!(
+        svm.get_feature_set_ref().active() == preset.get_feature_set_ref().active(),
+        "capture requires the pinned LiteSVM mainnet feature set"
+    );
+    ensure!(
+        svm.get_compute_budget().is_none(),
+        "capture requires a transaction compute budget; a global compute budget override is active"
+    );
+    ensure!(
+        svm.get_fee_structure() == preset.get_fee_structure(),
+        "capture cannot restore a custom fee schedule"
+    );
+    ensure!(
+        svm.epoch_total_stake() == 0 && svm.epoch_vote_stakes().next().is_none(),
+        "capture cannot restore custom epoch stake weights"
+    );
+    ensure!(
+        svm.get_transaction(
+            tx.signatures
+                .first()
+                .context("transaction has no signature slots")?
+        )
+        .is_none(),
+        "capture the transaction before submission"
+    );
+    let registry = |vm: &LiteSVM| {
+        vm.accounts_db()
+            .environments
+            .get_env_for_execution()
+            .get_function_registry()
+            .iter()
+            .map(|(key, (_, (function, jit)))| (key, function as usize, jit as usize))
+            .collect::<Vec<_>>()
+    };
+    ensure!(
+        registry(svm) == registry(preset),
+        "capture cannot restore custom host syscalls"
+    );
+    for (id, account) in &svm.accounts_db().inner {
+        if account.owner() == &native_loader::ID && account.executable() {
+            let entrypoint = |vm: &LiteSVM| {
+                let entry = vm.accounts_db().programs_cache.find(id)?;
+                let ProgramCacheEntryType::Builtin(program) = &entry.program else {
+                    return None;
+                };
+                let (_, (function, _)) = program
+                    .get_function_registry()
+                    .lookup_by_name(b"entrypoint")?;
+                Some(function as usize)
+            };
+            ensure!(
+                entrypoint(svm) == entrypoint(preset),
+                "capture cannot restore custom native builtin {id}"
+            );
+        }
+    }
+    Ok(())
+}
+
+fn collect_captured_keys(
+    svm: &LiteSVM,
+    preset: &LiteSVM,
+    tx: &VersionedTransaction,
+) -> Result<(BTreeSet<Address>, BTreeSet<Address>)> {
+    let mut keys: BTreeSet<_> = tx.message.static_account_keys().iter().copied().collect();
+    if let Some(tables) = tx.message.address_table_lookups() {
+        let loaded = svm
+            .accounts_db()
+            .load_addresses(tables)
+            .context("resolve captured address lookup tables")?;
+        keys.extend(tables.iter().map(|table| table.account_key));
+        keys.extend(loaded.writable);
+        keys.extend(loaded.readonly);
+    }
+    // Sysvars can be read through a syscall without appearing in the message.
+    for vm in [svm, preset] {
+        keys.extend(
+            vm.accounts_db()
+                .inner
+                .iter()
+                .filter_map(|(id, a)| (a.owner() == &sysvar::ID).then_some(*id)),
+        );
+    }
+    let mut binaries = BTreeSet::new();
+    for id in &keys {
+        let Some(account) = svm.accounts_db().get_account_ref(id) else {
+            continue;
+        };
+        if !account.executable() || account.owner() == &native_loader::ID {
+            continue;
+        }
+        ensure!(
+            elf_loader(account.owner()),
+            "unknown loader {} for {}",
+            account.owner(),
+            id
+        );
+        binaries.insert(*id);
+        if account.owner() == &bpf_loader_upgradeable::ID {
+            binaries.insert(programdata_address(account.data())?);
+        }
+    }
+    keys.extend(&binaries);
+    Ok((keys, binaries))
+}
+
 impl Fixture {
-    /// Freeze a prepared LiteSVM transaction for offline profiling and binary comparison.
+    /// Freeze a prepared `LiteSVM` transaction for offline profiling and binary comparison.
     ///
     /// Call before submitting the transaction. The returned JSON-serializable fixture contains
     /// the signed wire message, the referenced guest binaries and the accounts used by the
@@ -56,102 +170,8 @@ impl Fixture {
     ) -> Result<Self> {
         tx.sanitize().context("sanitize captured transaction")?;
         let preset = LiteSVM::new_debuggable(false);
-        ensure!(
-            svm.get_feature_set_ref().active() == preset.get_feature_set_ref().active(),
-            "capture requires the pinned LiteSVM mainnet feature set"
-        );
-        ensure!(
-            svm.get_compute_budget().is_none(),
-            "capture requires a transaction compute budget; a global compute budget override is active"
-        );
-        ensure!(
-            svm.get_fee_structure() == preset.get_fee_structure(),
-            "capture cannot restore a custom fee schedule"
-        );
-        ensure!(
-            svm.epoch_total_stake() == 0 && svm.epoch_vote_stakes().next().is_none(),
-            "capture cannot restore custom epoch stake weights"
-        );
-        ensure!(
-            svm.get_transaction(
-                tx.signatures
-                    .first()
-                    .context("transaction has no signature slots")?
-            )
-            .is_none(),
-            "capture the transaction before submission"
-        );
-        let registry = |vm: &LiteSVM| {
-            vm.accounts_db()
-                .environments
-                .get_env_for_execution()
-                .get_function_registry()
-                .iter()
-                .map(|(key, (_, (function, jit)))| (key, function as usize, jit as usize))
-                .collect::<Vec<_>>()
-        };
-        ensure!(
-            registry(svm) == registry(&preset),
-            "capture cannot restore custom host syscalls"
-        );
-
-        let mut keys: BTreeSet<_> = tx.message.static_account_keys().iter().copied().collect();
-        if let Some(tables) = tx.message.address_table_lookups() {
-            let loaded = svm
-                .accounts_db()
-                .load_addresses(tables)
-                .context("resolve captured address lookup tables")?;
-            keys.extend(tables.iter().map(|table| table.account_key));
-            keys.extend(loaded.writable);
-            keys.extend(loaded.readonly);
-        }
-        // Sysvars can be read through a syscall without appearing in the message.
-        for vm in [svm, &preset] {
-            keys.extend(
-                vm.accounts_db()
-                    .inner
-                    .iter()
-                    .filter_map(|(id, a)| (a.owner() == &sysvar::ID).then_some(*id)),
-            );
-        }
-        let mut binaries = BTreeSet::new();
-        for (id, account) in &svm.accounts_db().inner {
-            if account.owner() == &native_loader::ID && account.executable() {
-                let entrypoint = |vm: &LiteSVM| {
-                    let entry = vm.accounts_db().programs_cache.find(id)?;
-                    let ProgramCacheEntryType::Builtin(program) = &entry.program else {
-                        return None;
-                    };
-                    let (_, (function, _)) = program
-                        .get_function_registry()
-                        .lookup_by_name(b"entrypoint")?;
-                    Some(function as usize)
-                };
-                ensure!(
-                    entrypoint(svm) == entrypoint(&preset),
-                    "capture cannot restore custom native builtin {id}"
-                );
-            }
-        }
-        for id in &keys {
-            let Some(account) = svm.accounts_db().get_account_ref(id) else {
-                continue;
-            };
-            if !account.executable() || account.owner() == &native_loader::ID {
-                continue;
-            }
-            ensure!(
-                elf_loader(account.owner()),
-                "unknown loader {} for {}",
-                account.owner(),
-                id
-            );
-            binaries.insert(*id);
-            if account.owner() == &bpf_loader_upgradeable::ID {
-                binaries.insert(programdata_address(account.data())?);
-            }
-        }
-        keys.extend(&binaries);
+        verify_capture_runtime(svm, &preset, tx)?;
+        let (keys, binaries) = collect_captured_keys(svm, &preset, tx)?;
         let mut accounts = Vec::new();
         for address in keys {
             let actual = svm.get_account(&address);
@@ -164,7 +184,7 @@ impl Fixture {
         }
         let fixture = Self {
             version: 1,
-            feature_activations: Default::default(),
+            feature_activations: BTreeMap::new(),
             name: name.into(),
             clock: None,
             checks: Some(ReplayChecks {
@@ -176,7 +196,7 @@ impl Fixture {
             archive: None,
             node_capture: None,
             programs: Vec::new(),
-            symbol_files: Default::default(),
+            symbol_files: BTreeMap::new(),
             accounts,
             payer: None,
             instructions: Vec::new(),
@@ -193,6 +213,7 @@ impl Fixture {
     }
 
     /// Whether this fixture carries executable account bytes for the program.
+    #[must_use]
     pub fn has_embedded_program(&self, id: &Address) -> bool {
         self.accounts.iter().any(|account| {
             account.address == *id && account.executable && elf_loader(&account.owner)
@@ -201,6 +222,10 @@ impl Fixture {
 
     /// Replace only the ELF bytes in a captured loader account. The loader header, upgrade
     /// authority and account attributes are preserved. Shorter ELFs leave zero-filled space.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if `elf` is not a valid ELF or the captured loader account is malformed.
     pub fn replace_embedded_program(&mut self, id: &Address, elf: &[u8]) -> Result<bool> {
         let Some(program) = self
             .accounts
@@ -270,6 +295,7 @@ impl Fixture {
 
 impl FixtureAccount {
     /// Preserve the complete account value as a portable fixture input.
+    #[must_use]
     pub fn from_account(address: Address, account: Account) -> Self {
         Self {
             address,

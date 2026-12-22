@@ -1,5 +1,7 @@
 //! Profile display labels and self-contained HTML reports.
 
+use std::io;
+
 use serde::Serialize;
 
 use crate::{
@@ -21,6 +23,29 @@ const PROGRAM_NAMES: &[(&str, &str)] = &[
     ("TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb", "Token-2022"),
     ("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr", "Memo"),
     ("Memo1UhkJRfHyvLMcVucJwxXeuD728EqVDDwQDxFMNo", "Memo v1"),
+    ("Stake11111111111111111111111111111111111111", "Stake"),
+    ("Vote111111111111111111111111111111111111111", "Vote"),
+    (
+        "AddressLookupTab1e1111111111111111111111111",
+        "Address Lookup Table",
+    ),
+    (
+        "BPFLoaderUpgradeab1e11111111111111111111111",
+        "BPF Loader Upgradeable",
+    ),
+    ("LoaderV411111111111111111111111111111111111", "Loader v4"),
+    (
+        "Ed25519SigVerify111111111111111111111111111",
+        "Ed25519 Precompile",
+    ),
+    (
+        "KeccakSecp256k11111111111111111111111111111",
+        "Secp256k1 Precompile",
+    ),
+    (
+        "Secp256r1SigVerify1111111111111111111111111",
+        "Secp256r1 Precompile",
+    ),
     ("JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4", "Jupiter v6"),
     (
         "CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK",
@@ -29,6 +54,10 @@ const PROGRAM_NAMES: &[(&str, &str)] = &[
     (
         "CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C",
         "Raydium CPMM",
+    ),
+    (
+        "675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8",
+        "Raydium AMM v4",
     ),
     (
         "whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc",
@@ -56,17 +85,32 @@ const PROGRAM_NAMES: &[(&str, &str)] = &[
         "Metaplex Noop",
     ),
     (
+        "metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s",
+        "Metaplex Token Metadata",
+    ),
+    (
         "cpamdpZCGKUy5JxQXB4dcpGPiikHawvSWAd6mEn1sGG",
         "Meteora DAMM v2",
+    ),
+    (
+        "LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo",
+        "Meteora DLMM",
     ),
     ("SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf", "Squads v4"),
     (
         "De1egAFMkMWZSN5rYXRj9CAdheBamobVNubTsi9avR44",
         "Subscriptions",
     ),
+    ("PhoeNiXZ8ByJGLkxNfZRnkUfjvmuYqLR89jjFHGqdXY", "Phoenix"),
+    ("dRiftyHA39MWEi3m9aunc5MzRF1JYuBsbn6VPcn33UH", "Drift"),
+    (
+        "KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD",
+        "Kamino Lending",
+    ),
 ];
 
 /// Display label for a recognized program address in the terminal and HTML reports.
+#[must_use]
 pub fn program_name(address: &str) -> Option<&'static str> {
     PROGRAM_NAMES
         .iter()
@@ -74,17 +118,41 @@ pub fn program_name(address: &str) -> Option<&'static str> {
         .map(|(_, name)| *name)
 }
 
-/// Format a compute-unit count for display.
-pub fn units(cu: u64) -> String {
-    let digits = cu.to_string();
-    let mut grouped = String::new();
-    for (i, digit) in digits.char_indices() {
-        if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            grouped.push(',');
+/// Format a compute-unit count with comma thousands separators.
+#[must_use]
+pub fn units(mut cu: u64) -> String {
+    let mut buf = [0u8; 26];
+    let mut pos = buf.len();
+    let mut digits = 0;
+    loop {
+        if digits > 0 && digits % 3 == 0 {
+            pos -= 1;
+            buf[pos] = b',';
         }
-        grouped.push(digit);
+        pos -= 1;
+        buf[pos] = b'0' + (cu % 10) as u8;
+        cu /= 10;
+        digits += 1;
+        if cu == 0 {
+            break;
+        }
     }
-    grouped
+    // SAFETY: `buf[pos..]` contains only ASCII digits and commas.
+    std::str::from_utf8(&buf[pos..])
+        .expect("ASCII digits and commas")
+        .to_owned()
+}
+
+/// Format a signed compute-unit delta with an explicit sign and thousands separators.
+#[must_use]
+pub fn signed_units(delta: i128) -> String {
+    let sign = if delta < 0 { '-' } else { '+' };
+    let abs = delta.unsigned_abs();
+    if let Ok(value) = u64::try_from(abs) {
+        format!("{sign}{}", units(value))
+    } else {
+        format!("{delta:+}")
+    }
 }
 
 #[derive(Serialize)]
@@ -111,39 +179,76 @@ fn stack_records<'a>(node: &'a FlameNode, parent: Option<usize>, rows: &mut Vec<
     }
 }
 
-fn script_json(value: &impl Serialize) -> serde_json::Result<String> {
-    // Raw script text ends at </script>, including in application/json elements.
-    Ok(serde_json::to_string(value)?
-        .replace('<', "\\u003c")
-        .replace('>', "\\u003e")
-        .replace('&', "\\u0026"))
+/// Streams UTF-8 JSON into a `Vec<u8>` while escaping `<`, `>`, and `&` in one pass
+/// so embedded `<script type="application/json">` blocks cannot be broken prematurely.
+struct ScriptJsonWriter<'a>(&'a mut Vec<u8>);
+
+impl io::Write for ScriptJsonWriter<'_> {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        let mut start = 0;
+        for (i, &byte) in buf.iter().enumerate() {
+            let escaped: &[u8] = match byte {
+                b'<' => br"\u003c",
+                b'>' => br"\u003e",
+                b'&' => br"\u0026",
+                _ => continue,
+            };
+            self.0.extend_from_slice(&buf[start..i]);
+            self.0.extend_from_slice(escaped);
+            start = i + 1;
+        }
+        self.0.extend_from_slice(&buf[start..]);
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+fn write_script_json(out: &mut Vec<u8>, value: &impl Serialize) -> serde_json::Result<()> {
+    serde_json::to_writer(ScriptJsonWriter(out), value)
 }
 
 /// Render an offline HTML report with the profile data embedded in the file.
+///
+/// # Errors
+///
+/// Returns an error if the flame graph fails to reconcile or JSON serialization fails.
 pub fn html(profile: &Profile) -> anyhow::Result<String> {
     let root = crate::flame::graph(profile)?;
     let mut records = Vec::new();
     stack_records(&root, None, &mut records);
     let mut template = include_str!("view.html");
-    let mut page = String::new();
+    let estimated = template.len()
+        + include_str!("report.css").len()
+        + include_str!("report_inspector.js").len()
+        + include_str!("report_flame.js").len()
+        + include_str!("report_tables.js").len()
+        + include_str!("report.js").len()
+        + records.len() * 96
+        + 4096;
+    let mut page = Vec::with_capacity(estimated);
     while let Some((before, rest)) = template.split_once("{{") {
         let (key, after) = rest.split_once("}}").expect("closed report placeholder");
-        page.push_str(before);
+        page.extend_from_slice(before.as_bytes());
         match key {
-            "REPORT_CSS" => page.push_str(include_str!("report.css")),
-            "PROFILE_JSON" => page.push_str(&script_json(profile)?),
-            "FLAME_JSON" => page.push_str(&script_json(&records)?),
-            "PROGRAM_NAMES" => page.push_str(&script_json(&PROGRAM_NAMES)?),
-            "INSPECTOR_JS" => page.push_str(include_str!("report_inspector.js")),
-            "FLAME_JS" => page.push_str(include_str!("report_flame.js")),
-            "TABLES_JS" => page.push_str(include_str!("report_tables.js")),
-            "APP_JS" => page.push_str(include_str!("report.js")),
+            "REPORT_CSS" => page.extend_from_slice(include_str!("report.css").as_bytes()),
+            "PROFILE_JSON" => write_script_json(&mut page, profile)?,
+            "FLAME_JSON" => write_script_json(&mut page, &records)?,
+            "PROGRAM_NAMES" => write_script_json(&mut page, &PROGRAM_NAMES)?,
+            "INSPECTOR_JS" => {
+                page.extend_from_slice(include_str!("report_inspector.js").as_bytes())
+            }
+            "FLAME_JS" => page.extend_from_slice(include_str!("report_flame.js").as_bytes()),
+            "TABLES_JS" => page.extend_from_slice(include_str!("report_tables.js").as_bytes()),
+            "APP_JS" => page.extend_from_slice(include_str!("report.js").as_bytes()),
             _ => anyhow::bail!("unknown report placeholder: {key}"),
         }
         template = after;
     }
-    page.push_str(template);
-    Ok(page)
+    page.extend_from_slice(template.as_bytes());
+    Ok(String::from_utf8(page).expect("HTML report is valid UTF-8"))
 }
 
 #[cfg(test)]

@@ -60,30 +60,46 @@ fn layout<'a>(
     Ok(())
 }
 
-fn xml_text(text: &str) -> String {
-    let mut escaped = String::with_capacity(text.len());
+fn write_xml_text(out: &mut String, text: &str) {
     for ch in text.chars() {
         match ch {
-            '&' => escaped.push_str("&amp;"),
-            '<' => escaped.push_str("&lt;"),
-            '>' => escaped.push_str("&gt;"),
-            c if c.is_control() || matches!(c, '\u{fffe}' | '\u{ffff}') => escaped.push(' '),
-            c => escaped.push(c),
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            c if c.is_control() || matches!(c, '\u{fffe}' | '\u{ffff}') => out.push(' '),
+            c => out.push(c),
         }
     }
-    escaped
 }
 
-fn fit_label(label: &str, width: f64) -> String {
+fn write_fit_label(out: &mut String, label: &str, suffix: &str, width: f64) {
+    if width <= 10.0 {
+        return;
+    }
+    #[allow(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "width > 10.0 ensures a non-negative finite column count"
+    )]
     let columns = ((width - 10.0) / 6.7) as usize;
-    if label.chars().count() <= columns {
-        label.to_owned()
+    let total_chars = label.chars().count() + suffix.chars().count();
+    if total_chars <= columns {
+        write_xml_text(out, label);
+        write_xml_text(out, suffix);
     } else if columns >= 7 {
-        let mut short: String = label.chars().take(columns - 1).collect();
-        short.push('…');
-        short
-    } else {
-        String::new()
+        let mut remaining = columns - 1;
+        for ch in label.chars().chain(suffix.chars()).take(remaining) {
+            match ch {
+                '&' => out.push_str("&amp;"),
+                '<' => out.push_str("&lt;"),
+                '>' => out.push_str("&gt;"),
+                c if c.is_control() || matches!(c, '\u{fffe}' | '\u{ffff}') => out.push(' '),
+                c => out.push(c),
+            }
+            remaining -= 1;
+        }
+        let _ = remaining;
+        out.push('…');
     }
 }
 
@@ -98,49 +114,44 @@ fn kind_class(kind: FlameKind) -> &'static str {
     }
 }
 
-/// The SVG retains its labels, geometry and CU values when scripting is unavailable.
-pub fn render(root: &FlameNode) -> Result<String> {
-    let mut frames = Vec::new();
-    layout(root, None, 0, 0, &mut frames)?;
-    let max_depth = frames.iter().map(|f| f.depth).max().unwrap_or(0);
-    let bottom = PLOT_TOP + (max_depth + 1) * ROW;
-    let height = bottom + FOOTER;
-    let name = xml_text(&root.label);
+fn write_header(svg: &mut String, root: &FlameNode, height: usize) -> Result<()> {
     let total = units(root.inclusive_cu);
     let status = if root.succeeded == Some(false) {
         " · Failed"
     } else {
         ""
     };
-    let mut svg = String::new();
     writeln!(
         svg,
         r#"<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{height}" viewBox="0 0 {WIDTH} {height}" role="group" aria-labelledby="title desc" style="display:block;width:100%;height:auto">"#
     )?;
+    svg.push_str(r#"<title id="title">"#);
+    write_xml_text(svg, &root.label);
     writeln!(
         svg,
-        r#"<title id="title">{name} — Compute flame graph</title><desc id="desc">Width represents compute units. Callers are below their callees. Select a frame to zoom. Use the arrow keys to move between frames, Enter to zoom, and Escape to go back.</desc>"#
+        r#" — Compute flame graph</title><desc id="desc">Width represents compute units. Callers are below their callees. Select a frame to zoom. Use the arrow keys to move between frames, Enter to zoom, and Escape to go back.</desc>"#
     )?;
     writeln!(svg, "<style>{}</style>", include_str!("flame_svg.css"))?;
     writeln!(
         svg,
         r##"<rect width="100%" height="100%" fill="#faf9f5"/>"##
     )?;
-    writeln!(
+    write!(
         svg,
         r#"<g class="head"><text x="24" y="25" class="kicker">SVM PROFILER</text><text x="24" y="56" class="heading">Compute flame graph</text>
 <text x="1176" y="54" text-anchor="end" class="total">{total} CU</text>
-<svg x="24" y="65" width="1152" height="23"><text y="15" class="name">{name}{status}</text></svg></g>
+<svg x="24" y="65" width="1152" height="23"><text y="15" class="name">"#
+    )?;
+    write_xml_text(svg, &root.label);
+    writeln!(
+        svg,
+        r#"{status}</text></svg></g>
 <path d="M24 92H1176" class="rule"/>"#
     )?;
-    if root.inclusive_cu == 0 {
-        writeln!(
-            svg,
-            r#"<text x="24" y="131">No compute units were consumed.</text></svg>"#
-        )?;
-        return Ok(svg);
-    }
+    Ok(())
+}
 
+fn write_legend_and_controls(svg: &mut String) -> Result<()> {
     for (x, class, label) in [
         (24, "invocation", "Program"),
         (136, "guest", "Guest function"),
@@ -158,34 +169,43 @@ pub fn render(root: &FlameNode) -> Result<String> {
         r#"<g id="reset" role="button" tabindex="-1" aria-disabled="true" aria-label="Reset zoom"><rect x="1080" y="101" width="96" height="25" rx="2"/><text x="1128" y="118" text-anchor="middle">Reset zoom</text></g>
 <svg x="24" y="133" width="1152" height="22"><text y="15" id="detail" aria-live="polite">Select a frame to zoom. Width is proportional to CU.</text></svg>"#
     )?;
+    Ok(())
+}
+
+fn write_frames(
+    svg: &mut String,
+    frames: &[Frame<'_>],
+    total_cu: u64,
+    max_depth: usize,
+) -> Result<()> {
     writeln!(
         svg,
         r#"<g id="frames" data-top="{PLOT_TOP}" data-row="{ROW}" data-margin="{MARGIN}" data-width="{PLOT_WIDTH}" data-footer="{FOOTER}">"#
     )?;
-    let scale = f64::from(PLOT_WIDTH) / root.inclusive_cu as f64;
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "SVG pixel coordinates need only visual floating-point precision"
+    )]
+    let scale = f64::from(PLOT_WIDTH) / total_cu as f64;
+    let h = ROW - 1;
     for (id, f) in frames.iter().enumerate() {
         let node = f.node;
         let class = kind_class(node.kind);
-        let label = xml_text(&node.label);
-        let parent = f.parent.map_or(-1, |i| i as i64);
         let depth = f.depth;
         let start = f.start;
         let cu = node.inclusive_cu;
         let own = node.self_cu;
-        let x = f64::from(MARGIN) + start as f64 * scale;
-        let width = cu as f64 * scale;
+        #[allow(
+            clippy::cast_precision_loss,
+            reason = "SVG pixel coordinates need only visual floating-point precision"
+        )]
+        let (x, width) = (f64::from(MARGIN) + start as f64 * scale, cu as f64 * scale);
         let y = PLOT_TOP + (max_depth - depth) * ROW;
-        let h = ROW - 1;
         let tab = if id == 0 { 0 } else { -1 };
-        let status = if node.succeeded == Some(false) {
-            " · failed"
+        let (status, state) = if node.succeeded == Some(false) {
+            (" · failed", " failed")
         } else {
-            ""
-        };
-        let state = if node.succeeded == Some(false) {
-            " failed"
-        } else {
-            ""
+            ("", "")
         };
         let own_kind = if node.invocation_self_cu.is_some() {
             "invocation self"
@@ -198,22 +218,42 @@ pub fn render(root: &FlameNode) -> Result<String> {
             .strip_prefix("guest ")
             .or_else(|| node.label.strip_prefix("syscall "))
             .unwrap_or(&node.label);
-        let short = xml_text(&fit_label(&format!("{short}{status}"), width));
-        writeln!(
+
+        write!(
             svg,
-            r#"<g class="frame {class}{state}" role="button" tabindex="{tab}" data-parent="{parent}" data-depth="{depth}" data-start="{start}" data-cu="{cu}" data-self="{own}" data-own="{own_value}" data-own-kind="{own_kind}"><title>{label}{status}
-{} CU inclusive · {} CU {own_kind}</title><svg x="{x}" y="{y}" width="{width}" height="{h}" overflow="hidden"><rect width="100%" height="100%"/><text x="5" y="13">{short}</text></svg></g>"#,
+            r#"<g class="frame {class}{state}" role="button" tabindex="{tab}" data-parent=""#
+        )?;
+        match f.parent {
+            Some(parent) => write!(svg, "{parent}")?,
+            None => svg.push_str("-1"),
+        }
+        write!(
+            svg,
+            r#"" data-depth="{depth}" data-start="{start}" data-cu="{cu}" data-self="{own}" data-own="{own_value}" data-own-kind="{own_kind}"><title>"#
+        )?;
+        write_xml_text(svg, &node.label);
+        write!(
+            svg,
+            r#"{status}
+{} CU inclusive · {} CU {own_kind}</title><svg x="{x}" y="{y}" width="{width}" height="{h}" overflow="hidden"><rect width="100%" height="100%"/><text x="5" y="13">"#,
             units(cu),
             units(own_value)
         )?;
+        write_fit_label(svg, short, status, width);
+        writeln!(svg, "</text></svg></g>")?;
     }
+    Ok(())
+}
+
+fn write_axis(svg: &mut String, total_cu: u64, bottom: usize) -> Result<()> {
     writeln!(
         svg,
         r#"</g><g id="axis" transform="translate(0 {bottom})"><path class="rule" d="M24 2H1176"/>"#
     )?;
     for quarter in 0..=4u32 {
         let x = MARGIN + quarter * PLOT_WIDTH / 4;
-        let cu = u128::from(root.inclusive_cu) * u128::from(quarter) / 4;
+        let cu = u64::try_from(u128::from(total_cu) * u128::from(quarter) / 4)
+            .expect("quarter fraction fits in u64");
         let anchor = match quarter {
             0 => "start",
             4 => "end",
@@ -222,7 +262,7 @@ pub fn render(root: &FlameNode) -> Result<String> {
         writeln!(
             svg,
             r#"<path class="rule" d="M{x} 2v4"/><text class="tick" x="{x}" y="22" text-anchor="{anchor}">{} CU</text>"#,
-            units(cu as u64)
+            units(cu)
         )?;
     }
     writeln!(
@@ -230,6 +270,32 @@ pub fn render(root: &FlameNode) -> Result<String> {
         "</g><script><![CDATA[{}]]></script></svg>",
         include_str!("flame_svg.js")
     )?;
+    Ok(())
+}
+
+/// The SVG retains its labels, geometry and CU values when scripting is unavailable.
+///
+/// # Errors
+///
+/// Returns an error if the flame graph weights do not reconcile or overflow `u64`.
+pub fn render(root: &FlameNode) -> Result<String> {
+    let mut frames = Vec::new();
+    layout(root, None, 0, 0, &mut frames)?;
+    let max_depth = frames.iter().map(|f| f.depth).max().unwrap_or(0);
+    let bottom = PLOT_TOP + (max_depth + 1) * ROW;
+    let height = bottom + FOOTER;
+    let mut svg = String::with_capacity(frames.len() * 320 + 8192);
+    write_header(&mut svg, root, height)?;
+    if root.inclusive_cu == 0 {
+        writeln!(
+            svg,
+            r#"<text x="24" y="131">No compute units were consumed.</text></svg>"#
+        )?;
+        return Ok(svg);
+    }
+    write_legend_and_controls(&mut svg)?;
+    write_frames(&mut svg, &frames, root.inclusive_cu, max_depth)?;
+    write_axis(&mut svg, root.inclusive_cu, bottom)?;
     Ok(svg)
 }
 

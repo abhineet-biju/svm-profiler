@@ -426,26 +426,26 @@ fn historical_account(
     Ok((record, false, bytes))
 }
 
-/// Convert saved transaction-boundary account reads into a local replay candidate.
-pub fn import_helius(capture_bytes: &[u8], receipt_bytes: &[u8]) -> Result<Fixture> {
-    let capture: Capture =
-        serde_json::from_slice(capture_bytes).context("invalid Helius capture")?;
-    let (receipt, tx) = Receipt::parse(receipt_bytes)?;
-    ensure!(
-        receipt.slot == capture.slot && tx.signatures[0].to_string() == capture.signature,
-        "receipt slot or signature differs from capture"
-    );
-    let (boundary, blockhash) = capture_boundary(&capture)?;
-    let keys = receipt.account_keys(&tx)?;
-    let mut required: BTreeSet<Address> = keys.iter().copied().collect();
-    for table in tx.message.address_table_lookups().unwrap_or_default() {
-        required.insert(table.account_key);
-    }
+struct CollectedAccounts {
+    records: BTreeMap<Address, FixtureAccount>,
+    absent: Vec<String>,
+    required: BTreeSet<Address>,
+    programdata: BTreeSet<Address>,
+    clock_from_account: bool,
+}
+
+fn collect_historical_accounts(
+    capture: &Capture,
+    boundary: Boundary,
+    slot: u64,
+    mut required: BTreeSet<Address>,
+    simulator: &litesvm::LiteSVM,
+) -> Result<CollectedAccounts> {
     let mut records = BTreeMap::new();
     let mut absent = Vec::new();
     let mut programdata = BTreeSet::new();
     let mut clock_from_account = false;
-    let mut simulator = litesvm::LiteSVM::new_debuggable(false);
+
     for pair in &capture.accounts {
         let (account, missing, bytes) = historical_account(pair, boundary)?;
         let address = account.address;
@@ -499,7 +499,7 @@ pub fn import_helius(capture_bytes: &[u8], receipt_bytes: &[u8]) -> Result<Fixtu
             ensure!(
                 account.owner == sysvar::ID
                     && bytes.len() == 40
-                    && u64::from_le_bytes(bytes[..8].try_into()?) == receipt.slot,
+                    && u64::from_le_bytes(bytes[..8].try_into()?) == slot,
                 "archived Clock differs from execution slot; supply a bank clock for the target slot"
             );
             clock_from_account = true;
@@ -509,14 +509,23 @@ pub fn import_helius(capture_bytes: &[u8], receipt_bytes: &[u8]) -> Result<Fixtu
             "duplicate historical account {address}"
         );
     }
-    for address in required {
-        ensure!(
-            records.contains_key(&address),
-            "missing historical account {address}"
-        );
-    }
+
+    Ok(CollectedAccounts {
+        records,
+        absent,
+        required,
+        programdata,
+        clock_from_account,
+    })
+}
+
+fn verify_programdata_accounts(
+    programdata: &BTreeSet<Address>,
+    records: &BTreeMap<Address, FixtureAccount>,
+    target_slot: u64,
+) -> Result<()> {
     for address in programdata {
-        let data = &records[&address];
+        let data = &records[address];
         ensure!(
             data.owner == bpf_loader_upgradeable::ID && !data.executable && data.lamports > 0,
             "missing upgradeable programdata at {address}"
@@ -527,76 +536,40 @@ pub fn import_helius(capture_bytes: &[u8], receipt_bytes: &[u8]) -> Result<Fixtu
             "invalid programdata ELF at {address}"
         );
         ensure!(
-            u64::from_le_bytes(bytes[4..12].try_into()?) < capture.slot,
+            u64::from_le_bytes(bytes[4..12].try_into()?) < target_slot,
             "programdata {address} changed in or after the target slot; program cache visibility cannot be reconstructed"
         );
     }
-    for (address, pre) in keys.iter().zip(&receipt.meta.pre_balances) {
-        ensure!(
-            records[address].lamports == *pre,
-            "archived pre-balance differs from receipt for {address}"
-        );
-    }
-    let (clock, clock_source) = if clock_from_account {
-        ensure!(capture.clock.is_none(), "clock supplied twice");
-        (None, "historical Clock account")
-    } else if let Some(clock) = capture.clock {
+    Ok(())
+}
+
+fn resolve_import_clock(
+    clock_from_account: bool,
+    supplied_clock: Option<Clock>,
+    receipt: &Receipt,
+) -> Result<(Option<Clock>, &'static str)> {
+    if clock_from_account {
+        ensure!(supplied_clock.is_none(), "clock supplied twice");
+        Ok((None, "historical Clock account"))
+    } else if let Some(clock) = supplied_clock {
         ensure!(
             clock.slot == receipt.slot,
             "supplied bank clock has a different slot"
         );
-        (Some(clock), "user-supplied bank Clock")
+        Ok((Some(clock), "user-supplied bank Clock"))
     } else {
-        (
+        Ok((
             Some(Clock {
                 slot: receipt.slot,
                 unix_timestamp: receipt.block_time.unwrap_or_default(),
                 ..Clock::default()
             }),
             "slot from receipt; time from blockTime when present; remaining Clock fields use defaults",
-        )
-    };
-    let sysvars = [
-        sysvar::rent::ID,
-        sysvar::epoch_schedule::ID,
-        sysvar::stake_history::ID,
-        sysvar::slot_hashes::ID,
-        sysvar::epoch_rewards::ID,
-        sysvar::last_restart_slot::ID,
-        sysvar::recent_blockhashes::ID,
-    ];
-    let missing_sysvars = sysvars
-        .into_iter()
-        .filter(|id| records.get(id).is_none_or(|account| account.lamports == 0))
-        .map(|id| id.to_string())
-        .collect();
-    let provenance = ImportProvenance {
-        slot:capture.slot, transaction_index:capture.transaction_index, blockhash, signature:capture.signature.clone(),
-        boundary_slot:boundary.slot, after_transaction_index:boundary.index, captured_accounts:records.len(), absent_accounts:absent, clock_source:clock_source.to_owned(), missing_sysvars,
-        runtime_limitations:vec![
-            "Historical active features, runtime revision, bank fee schedule, and builtin versions are unverified; the runner uses its pinned runtime.".into(),
-            "The local replay skips recent blockhash age checks. The original queue, program cache, and slot-opening bank state are unavailable.".into(),
-        ],
-    };
-    let fixture = Fixture {
-        feature_activations: Default::default(),
-        checks: None,
-        node_capture: None,
-        symbol_files: Default::default(),
-        version: 1,
-        archive: Some(provenance),
-        name: format!("Historical candidate {}", capture.signature),
-        clock,
-        programs: vec![],
-        accounts: records.into_values().collect(),
-        payer: None,
-        instructions: vec![],
-        transaction: Some(receipt.transaction.0),
-    };
-    fixture
-        .inputs(Path::new("."))?
-        .apply(&mut simulator)
-        .context("restore historical accounts in the pinned runtime")?;
+        ))
+    }
+}
+
+fn verify_restored_accounts(fixture: &Fixture, simulator: &litesvm::LiteSVM) -> Result<()> {
     for account in &fixture.accounts {
         let installed = simulator.get_account(&account.address);
         if account.lamports == 0 {
@@ -618,6 +591,104 @@ pub fn import_helius(capture_bytes: &[u8], receipt_bytes: &[u8]) -> Result<Fixtu
             );
         }
     }
+    Ok(())
+}
+
+/// Convert saved transaction-boundary account reads into a local replay candidate.
+///
+/// # Errors
+///
+/// Returns an error if the RPC envelopes, historical boundaries, pre-balances,
+/// upgradeable programdata, or restored account state fail validation.
+pub fn import_helius(capture_bytes: &[u8], receipt_bytes: &[u8]) -> Result<Fixture> {
+    let capture: Capture =
+        serde_json::from_slice(capture_bytes).context("invalid Helius capture")?;
+    let (receipt, tx) = Receipt::parse(receipt_bytes)?;
+    ensure!(
+        receipt.slot == capture.slot && tx.signatures[0].to_string() == capture.signature,
+        "receipt slot or signature differs from capture"
+    );
+    let (boundary, blockhash) = capture_boundary(&capture)?;
+    let keys = receipt.account_keys(&tx)?;
+    let mut required: BTreeSet<Address> = keys.iter().copied().collect();
+    for table in tx.message.address_table_lookups().unwrap_or_default() {
+        required.insert(table.account_key);
+    }
+
+    let mut simulator = litesvm::LiteSVM::new_debuggable(false);
+    let collected =
+        collect_historical_accounts(&capture, boundary, receipt.slot, required, &simulator)?;
+    for address in collected.required {
+        ensure!(
+            collected.records.contains_key(&address),
+            "missing historical account {address}"
+        );
+    }
+    verify_programdata_accounts(&collected.programdata, &collected.records, capture.slot)?;
+    for (address, pre) in keys.iter().zip(&receipt.meta.pre_balances) {
+        ensure!(
+            collected.records[address].lamports == *pre,
+            "archived pre-balance differs from receipt for {address}"
+        );
+    }
+
+    let (clock, clock_source) =
+        resolve_import_clock(collected.clock_from_account, capture.clock, &receipt)?;
+    let sysvars = [
+        sysvar::rent::ID,
+        sysvar::epoch_schedule::ID,
+        sysvar::stake_history::ID,
+        sysvar::slot_hashes::ID,
+        sysvar::epoch_rewards::ID,
+        sysvar::last_restart_slot::ID,
+        sysvar::recent_blockhashes::ID,
+    ];
+    let missing_sysvars = sysvars
+        .into_iter()
+        .filter(|id| {
+            collected
+                .records
+                .get(id)
+                .is_none_or(|account| account.lamports == 0)
+        })
+        .map(|id| id.to_string())
+        .collect();
+    let provenance = ImportProvenance {
+        slot: capture.slot,
+        transaction_index: capture.transaction_index,
+        blockhash,
+        signature: capture.signature.clone(),
+        boundary_slot: boundary.slot,
+        after_transaction_index: boundary.index,
+        captured_accounts: collected.records.len(),
+        absent_accounts: collected.absent,
+        clock_source: clock_source.to_owned(),
+        missing_sysvars,
+        runtime_limitations: vec![
+            "Historical active features, runtime revision, bank fee schedule, and builtin versions are unverified; the runner uses its pinned runtime.".into(),
+            "The local replay skips recent blockhash age checks. The original queue, program cache, and slot-opening bank state are unavailable.".into(),
+        ],
+    };
+    let fixture = Fixture {
+        feature_activations: BTreeMap::new(),
+        checks: None,
+        node_capture: None,
+        symbol_files: BTreeMap::new(),
+        version: 1,
+        archive: Some(provenance),
+        name: format!("Historical candidate {}", capture.signature),
+        clock,
+        programs: vec![],
+        accounts: collected.records.into_values().collect(),
+        payer: None,
+        instructions: vec![],
+        transaction: Some(receipt.transaction.0),
+    };
+    fixture
+        .inputs(Path::new("."))?
+        .apply(&mut simulator)
+        .context("restore historical accounts in the pinned runtime")?;
+    verify_restored_accounts(&fixture, &simulator)?;
     Ok(fixture)
 }
 
@@ -630,8 +701,35 @@ pub struct ReceiptComparison {
     pub fields: BTreeMap<&'static str, &'static str>,
 }
 
-/// Compare a replay against the recorded fields of a base64 getTransaction response.
+fn status_label(matches: Option<bool>) -> &'static str {
+    match matches {
+        Some(true) => "match",
+        Some(false) => "different",
+        None => "unrecorded",
+    }
+}
+
+fn check_return_data(data: Option<ReturnData>, run: &Run) -> Result<Option<bool>> {
+    data.map(|data| {
+        ensure!(
+            data.data.1 == "base64",
+            "unsupported receipt return data encoding"
+        );
+        Ok(
+            data.program_id == run.metadata.return_data.program_id.to_string()
+                && STANDARD.decode(data.data.0)? == run.metadata.return_data.data,
+        )
+    })
+    .transpose()
+}
+
+/// Compare a replay against the recorded fields of a base64 `getTransaction` response.
 /// Matching fields attest only to these observations on the supplied transaction.
+///
+/// # Errors
+///
+/// Returns an error if the receipt is invalid, differs from the fixture's signed wire
+/// transaction, or contains unsupported return-data encoding.
 pub fn compare_receipt(
     receipt_bytes: &[u8],
     fixture: &Fixture,
@@ -649,14 +747,7 @@ pub fn compare_receipt(
     let meta = receipt.meta;
     let mut fields = BTreeMap::new();
     let mut record = |name, matches| {
-        fields.insert(
-            name,
-            match matches {
-                Some(true) => "match",
-                Some(false) => "different",
-                None => "unrecorded",
-            },
-        );
+        fields.insert(name, status_label(matches));
     };
     record(
         "signature",
@@ -683,11 +774,14 @@ pub fn compare_receipt(
             .as_ref()
             .map(|groups| inner_matches(groups, &run.metadata.inner_instructions)),
     );
-    let keys_match = keys
-        .iter()
-        .map(ToString::to_string)
-        .eq(run.balances.iter().map(|balance| balance.address.clone()));
-    record("accountKeys", Some(keys_match));
+    record(
+        "accountKeys",
+        Some(
+            keys.iter()
+                .map(ToString::to_string)
+                .eq(run.balances.iter().map(|balance| balance.address.clone())),
+        ),
+    );
     record(
         "preBalances",
         Some(
@@ -706,20 +800,7 @@ pub fn compare_receipt(
                 .eq(run.balances.iter().map(|entry| entry.post)),
         ),
     );
-    let return_data = meta
-        .return_data
-        .map(|data| -> Result<bool> {
-            ensure!(
-                data.data.1 == "base64",
-                "unsupported receipt return data encoding"
-            );
-            Ok(
-                data.program_id == run.metadata.return_data.program_id.to_string()
-                    && STANDARD.decode(data.data.0)? == run.metadata.return_data.data,
-            )
-        })
-        .transpose()?;
-    record("returnData", return_data);
+    record("returnData", check_return_data(meta.return_data, run)?);
     fields.insert(
         "preTokenBalanceEntries",
         check_token_entries(meta.pre_token_balances.as_deref(), |i| {

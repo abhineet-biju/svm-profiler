@@ -1,3 +1,5 @@
+//! Compare baseline and candidate profiles for compute regressions and behavioral changes.
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::{Context, Result, ensure};
@@ -32,6 +34,11 @@ pub struct Suite {
 }
 
 impl Suite {
+    /// Summarize per-fixture comparisons with nearest-rank delta percentiles.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if `fixtures` is empty.
     pub fn summarize(fixtures: Vec<Comparison>) -> Result<Self> {
         let highest = fixtures
             .iter()
@@ -63,93 +70,19 @@ pub struct CostChange {
     pub after_events: u64,
 }
 
+/// Compare two profiles produced from identical transaction inputs.
+///
+/// # Errors
+///
+/// Returns an error if the two profiles do not share the same `input_sha256`.
 pub fn compare(base: &Profile, candidate: &Profile) -> Result<Comparison> {
     ensure!(
         base.input_sha256 == candidate.input_sha256,
         "the transaction or its initial state differs between runs"
     );
-    let mut changes = Vec::new();
-    if base.outcome.error != candidate.outcome.error {
-        changes.push(format!(
-            "execution result: {:?} -> {:?}",
-            base.outcome.error, candidate.outcome.error
-        ));
-    }
-    if base.outcome.return_program != candidate.outcome.return_program
-        || base.outcome.return_data_base64 != candidate.outcome.return_data_base64
-    {
-        changes.push("return data changed".into());
-    }
-    if base.outcome.fee != candidate.outcome.fee {
-        changes.push(format!(
-            "fee: {} -> {} lamports",
-            base.outcome.fee, candidate.outcome.fee
-        ));
-    }
-    let states = |p: &Profile| {
-        p.outcome
-            .accounts
-            .iter()
-            .map(|a| (a.address.clone(), a.after.clone()))
-            .collect::<BTreeMap<_, _>>()
-    };
-    let old = states(base);
-    let new = states(candidate);
-    for id in old.keys().chain(new.keys()).collect::<BTreeSet<_>>() {
-        if old.get(id) != new.get(id) {
-            changes.push(format!("account {id} has a different post-state"));
-        }
-    }
-    if base.outcome.inner_instructions != candidate.outcome.inner_instructions {
-        changes.push("inner instructions changed".into());
-    }
-    if program_output(base).ne(program_output(candidate)) {
-        changes.push("program log or event output changed".into());
-    }
-    let named = |p: &Profile| {
-        p.frames
-            .iter()
-            .filter(|f| {
-                f.sites
-                    .iter()
-                    .any(|s| s.source.iter().any(|l| l.function.is_some()))
-            })
-            .map(|f| f.program.clone())
-            .collect::<BTreeSet<_>>()
-    };
-    let comparable: BTreeSet<_> = named(base)
-        .intersection(&named(candidate))
-        .cloned()
-        .collect();
-    let before = costs(base, &comparable);
-    let after = costs(candidate, &comparable);
-    let synthetic_rent_changes = base
-        .synthetic_program_rent
-        .keys()
-        .chain(candidate.synthetic_program_rent.keys())
-        .filter_map(|k| {
-            let before = base.synthetic_program_rent.get(k).copied();
-            let after = candidate.synthetic_program_rent.get(k).copied();
-            (before != after).then(|| (k.clone(), (before, after)))
-        })
-        .collect();
-    let mut cost_changes = Vec::new();
-    for key in before.keys().chain(after.keys()).collect::<BTreeSet<_>>() {
-        let (before_events, before_cu) = before.get(key).copied().unwrap_or_default();
-        let (after_events, after_cu) = after.get(key).copied().unwrap_or_default();
-        if (before_events, before_cu) != (after_events, after_cu) {
-            cost_changes.push(CostChange {
-                program: key.0.clone(),
-                operation: key.1.clone(),
-                before_cu,
-                after_cu,
-                delta_cu: i128::from(after_cu) - i128::from(before_cu),
-                before_events,
-                after_events,
-            });
-        }
-    }
-    cost_changes.sort_by_key(|c| std::cmp::Reverse(c.delta_cu.abs()));
+    let changes = collect_behavioral_changes(base, candidate);
+    let cost_changes = compute_cost_changes(base, candidate);
+    let synthetic_rent_changes = compute_synthetic_rent_changes(base, candidate);
     Ok(Comparison {
         scenario: base.name.clone(),
         fixture: None,
@@ -170,6 +103,106 @@ pub fn compare(base: &Profile, candidate: &Profile) -> Result<Comparison> {
     })
 }
 
+fn collect_behavioral_changes(base: &Profile, candidate: &Profile) -> Vec<String> {
+    let mut changes = Vec::new();
+    if base.outcome.error != candidate.outcome.error {
+        changes.push(format!(
+            "execution result: {:?} -> {:?}",
+            base.outcome.error, candidate.outcome.error
+        ));
+    }
+    if base.outcome.return_program != candidate.outcome.return_program
+        || base.outcome.return_data_base64 != candidate.outcome.return_data_base64
+    {
+        changes.push("return data changed".into());
+    }
+    if base.outcome.fee != candidate.outcome.fee {
+        changes.push(format!(
+            "fee: {} -> {} lamports",
+            base.outcome.fee, candidate.outcome.fee
+        ));
+    }
+    fn post_states(p: &Profile) -> BTreeMap<&str, Option<&crate::runner::AccountDigest>> {
+        p.outcome
+            .accounts
+            .iter()
+            .map(|a| (a.address.as_str(), a.after.as_ref()))
+            .collect()
+    }
+    let old = post_states(base);
+    let new = post_states(candidate);
+    for id in old
+        .keys()
+        .chain(new.keys())
+        .copied()
+        .collect::<BTreeSet<_>>()
+    {
+        if old.get(id) != new.get(id) {
+            changes.push(format!("account {id} has a different post-state"));
+        }
+    }
+    if base.outcome.inner_instructions != candidate.outcome.inner_instructions {
+        changes.push("inner instructions changed".into());
+    }
+    if program_output(base).ne(program_output(candidate)) {
+        changes.push("program log or event output changed".into());
+    }
+    changes
+}
+
+fn compute_synthetic_rent_changes(
+    base: &Profile,
+    candidate: &Profile,
+) -> BTreeMap<String, (Option<u64>, Option<u64>)> {
+    base.synthetic_program_rent
+        .keys()
+        .chain(candidate.synthetic_program_rent.keys())
+        .filter_map(|k| {
+            let before = base.synthetic_program_rent.get(k).copied();
+            let after = candidate.synthetic_program_rent.get(k).copied();
+            (before != after).then(|| (k.clone(), (before, after)))
+        })
+        .collect()
+}
+
+fn compute_cost_changes(base: &Profile, candidate: &Profile) -> Vec<CostChange> {
+    fn named(p: &Profile) -> BTreeSet<&str> {
+        p.frames
+            .iter()
+            .filter(|f| {
+                f.sites
+                    .iter()
+                    .any(|s| s.source.iter().any(|l| l.function.is_some()))
+            })
+            .map(|f| f.program.as_str())
+            .collect()
+    }
+    let comparable: BTreeSet<_> = named(base)
+        .intersection(&named(candidate))
+        .copied()
+        .collect();
+    let before = costs(base, &comparable);
+    let after = costs(candidate, &comparable);
+    let mut cost_changes = Vec::new();
+    for key in before.keys().chain(after.keys()).collect::<BTreeSet<_>>() {
+        let (before_events, before_cu) = before.get(key).copied().unwrap_or_default();
+        let (after_events, after_cu) = after.get(key).copied().unwrap_or_default();
+        if (before_events, before_cu) != (after_events, after_cu) {
+            cost_changes.push(CostChange {
+                program: key.0.clone(),
+                operation: key.1.clone(),
+                before_cu,
+                after_cu,
+                delta_cu: i128::from(after_cu) - i128::from(before_cu),
+                before_events,
+                after_events,
+            });
+        }
+    }
+    cost_changes.sort_by_key(|c| std::cmp::Reverse(c.delta_cu.abs()));
+    cost_changes
+}
+
 fn program_output(p: &Profile) -> impl Iterator<Item = &str> {
     p.logs
         .iter()
@@ -184,10 +217,7 @@ fn site_name(site: &Site) -> &str {
         .unwrap_or("unresolved guest code")
 }
 
-fn costs(
-    profile: &Profile,
-    comparable: &BTreeSet<String>,
-) -> BTreeMap<(String, String), (u64, u64)> {
+fn costs(profile: &Profile, comparable: &BTreeSet<&str>) -> BTreeMap<(String, String), (u64, u64)> {
     let mut entries = BTreeMap::new();
     let mut add = |program: &str, label: String, hits: u64, cu: u64| {
         let entry = entries.entry((program.into(), label)).or_insert((0, 0));
@@ -195,10 +225,11 @@ fn costs(
         entry.1 += cu;
     };
     for frame in &profile.frames {
+        let has_names = comparable.contains(frame.program.as_str());
         for site in &frame.sites {
             add(
                 &frame.program,
-                if comparable.contains(&frame.program) {
+                if has_names {
                     site_name(site)
                 } else {
                     "guest instructions"
@@ -220,7 +251,7 @@ fn costs(
                             .iter()
                             .find_map(|frame| frame.function.as_deref())
                     });
-                let operation = match caller.filter(|_| comparable.contains(&frame.program)) {
+                let operation = match caller.filter(|_| has_names) {
                     Some(caller) => format!("{} from {caller}", call.charge.name),
                     None => call.charge.name.clone(),
                 };
