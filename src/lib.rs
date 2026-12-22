@@ -6,6 +6,7 @@ pub mod fixture;
 pub mod flame;
 pub mod flame_svg;
 mod functions;
+mod hash;
 pub mod meter;
 pub mod phases;
 pub mod profile;

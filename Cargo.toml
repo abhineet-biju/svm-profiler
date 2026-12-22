@@ -47,6 +47,9 @@ solana-address-lookup-table-interface = { version = "3.1", features = ["bincode"
 [profile.dev]
 debug = 0
 
+[profile.release]
+lto = "thin"
+
 [[example]]
 name = "validator-parity"
 path = "scripts/validator-parity.rs"

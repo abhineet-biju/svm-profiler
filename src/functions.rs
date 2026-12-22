@@ -3,7 +3,7 @@ use std::{cmp::Reverse, collections::BTreeMap};
 use anyhow::{Context, Result, ensure};
 use serde::Serialize;
 
-use crate::{profile::Site, stack::StackEntry, symbols::SourceFrame};
+use crate::{profile::Site, stack::StackEntry};
 
 /// Costs for one executed guest function, identified by its entry PC in this ELF.
 #[derive(Debug, Default, Serialize)]
@@ -33,7 +33,7 @@ pub(crate) fn summarize(
     stacks: &[StackEntry],
     stack_ids: &[u32],
     sites: &[Site],
-    resolved: &BTreeMap<u64, Vec<SourceFrame>>,
+    mut function_name: impl FnMut(u64) -> Option<String>,
 ) -> Result<Vec<GuestFunction>> {
     let Some(root) = root else {
         ensure!(
@@ -81,10 +81,7 @@ pub(crate) fn summarize(
             .entry(path.entry_pc)
             .or_insert_with(|| GuestFunction {
                 entry_pc: path.entry_pc,
-                name: resolved
-                    .get(&path.entry_pc)
-                    .and_then(|frames| frames.last())
-                    .and_then(|f| f.function.clone()),
+                name: function_name(path.entry_pc),
                 ..GuestFunction::default()
             });
         row.calls += path.calls;
@@ -129,7 +126,7 @@ mod tests {
         let edges = [edge(0, 20), edge(1, 10), edge(2, 30)];
         let sites = [site(0, 3, 0), site(1, 3, 0), site(2, 2, 0), site(3, 4, 16)];
         let trace = [0, 1, 2, 3, 3, 3, 3, 2, 1, 0, 1, 0];
-        let rows = summarize(Some(10), &edges, &trace, &sites, &BTreeMap::new())?;
+        let rows = summarize(Some(10), &edges, &trace, &sites, |_| None)?;
         let costs: Vec<_> = rows
             .iter()
             .map(|f| (f.entry_pc, f.calls, f.guest_cu, f.inclusive_cu))

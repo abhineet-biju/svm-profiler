@@ -1,4 +1,4 @@
-//! Observable results supplied by the Node LiteSVM adapter.
+//! Observable results supplied by the Node `LiteSVM` adapter.
 
 use crate::runner::{AccountDigest, Run};
 use anyhow::{Result, ensure};
@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use solana_transaction_error::TransactionError;
 use std::collections::BTreeMap;
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NodeCapture {
     pub sdk: String,
@@ -20,7 +20,7 @@ pub struct NodeCapture {
     accounts: Option<Vec<NodeChange>>,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct NodeChange {
     address: String,
@@ -28,7 +28,7 @@ struct NodeChange {
     after: Option<VisibleAccount>,
 }
 
-#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct VisibleAccount {
     owner: String,
@@ -57,11 +57,13 @@ impl NodeCapture {
         Ok(())
     }
 
+    #[must_use]
     pub fn post_accounts_recorded(&self) -> bool {
         self.accounts.is_some()
     }
 
     /// Compares all observable outputs recorded by the adapter, including closures and creations.
+    #[must_use]
     pub fn differences(&self, run: &Run) -> Vec<&'static str> {
         let mut differences = Vec::new();
         if run.transaction_error != self.error {

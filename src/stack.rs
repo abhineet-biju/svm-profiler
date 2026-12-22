@@ -1,11 +1,13 @@
 //! Recover physical guest call stacks from relocated instructions and the VM's executed PCs.
 
-use std::collections::{HashMap, hash_map::Entry};
+use std::collections::hash_map::Entry;
 
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 use solana_program_runtime::invoke_context::{Executable, RegisterTrace};
 use solana_sbpf::ebpf;
+
+use crate::hash::FxHashMap;
 
 /// A guest call edge. Stack zero denotes the invocation entry. Other IDs are one-based.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -26,24 +28,23 @@ pub(crate) struct GuestTrace {
 pub(crate) fn trace(executable: &Executable, registers: RegisterTrace<'_>) -> Result<GuestTrace> {
     let (_, text) = executable.get_text_bytes();
     let version = executable.get_sbpf_version();
+    let static_syscalls = version.static_syscalls();
+    let text_insns = (text.len() / ebpf::INSN_SIZE) as u64;
     let mut guest = GuestTrace {
         pcs: Vec::with_capacity(registers.len()),
         ids: Vec::with_capacity(registers.len()),
         stacks: Vec::new(),
         returned_status: None,
     };
-    let mut edges = HashMap::new();
+    let mut edges = FxHashMap::default();
     let mut stack = 0u32;
     for (index, registers_at_pc) in registers.iter().enumerate() {
         let pc = registers_at_pc[11];
         guest.pcs.push(pc);
         guest.ids.push(stack);
 
-        let offset = usize::try_from(pc).context("guest PC exceeds address space")?;
-        ensure!(
-            ebpf::is_pc_in_program(text, offset),
-            "guest PC {pc} exceeds loaded text"
-        );
+        ensure!(pc < text_insns, "guest PC {pc} exceeds loaded text");
+        let offset = pc as usize;
         let opcode = text[offset * ebpf::INSN_SIZE];
         let Some(next) = registers.get(index + 1) else {
             if opcode == ebpf::EXIT && stack == 0 {
@@ -65,11 +66,11 @@ pub(crate) fn trace(executable: &Executable, registers: RegisterTrace<'_>) -> Re
                 stack = entry.parent;
             }
             ebpf::CALL_REG | ebpf::CALL_IMM => {
-                let insn = ebpf::get_insn(text, offset);
-                if insn.opc == ebpf::CALL_IMM {
+                if opcode == ebpf::CALL_IMM {
+                    let insn = ebpf::get_insn(text, offset);
                     // New ELFs encode relative guest calls with src=1. Older
                     // ELFs use hashes for both calls and syscalls.
-                    let guest_target = if version.static_syscalls() {
+                    let guest_target = if static_syscalls {
                         (insn.src == 1)
                             .then(|| version.calculate_call_imm_target_pc(offset, insn.imm) as u64)
                     } else {

@@ -1,6 +1,6 @@
 //! Observe the transaction meter at native invocation and guest syscall boundaries.
 
-use std::{cell::RefCell, collections::BTreeMap, sync::OnceLock};
+use std::{cell::RefCell, collections::BTreeSet, sync::OnceLock};
 
 use litesvm::LiteSVM;
 use serde::{Deserialize, Serialize};
@@ -15,6 +15,8 @@ use solana_sbpf::{
     program::{BuiltinFunction, BuiltinProgram, JitCompiler},
     vm::{ContextObject, EbpfVm, EncryptedHostAddressToEbpfVm},
 };
+
+use crate::hash::FxHashMap;
 
 type Context = InvokeContext<'static, 'static>;
 type NativeFunction = BuiltinFunction<Context>;
@@ -53,6 +55,7 @@ pub struct InvocationCharge {
 
 impl InvocationCharge {
     /// Whether the final guest instruction batch settled normally.
+    #[must_use]
     pub fn completed_guest(&self, frame: &crate::runner::Frame) -> bool {
         self.succeeded
             || frame.returned_status.is_some_and(|status| {
@@ -87,7 +90,8 @@ pub struct SyscallCharge {
 #[derive(Default)]
 struct Capture {
     trace: MeterTrace,
-    original_builtins: BTreeMap<[u8; 32], NativeFunction>,
+    original_builtins: FxHashMap<[u8; 32], NativeFunction>,
+    invocation_cu: FxHashMap<usize, u64>,
 }
 
 thread_local! {
@@ -102,7 +106,7 @@ impl Drop for RestoreCapture {
     }
 }
 
-/// Capture a synchronous LiteSVM run on the calling thread.
+/// Capture a synchronous `LiteSVM` run on the calling thread.
 pub(crate) fn capture<T>(run: impl FnOnce() -> T) -> (T, MeterTrace) {
     let _restore = RestoreCapture(CAPTURE.replace(Some(Capture::default())));
     let result = run();
@@ -123,10 +127,10 @@ pub(crate) fn instrument(svm: LiteSVM) -> LiteSVM {
     svm.with_custom_syscall("svm_profiler_observer", register_syscalls)
 }
 
-/// Install invocation observers in the temporary cache passed to LiteSVM's
+/// Install invocation observers in the temporary cache passed to `LiteSVM`'s
 /// `before_invocation` callback. Keep program accounts and guest ELFs untouched.
 pub(crate) fn instrument_invocations(context: &mut InvokeContext<'_, '_>) {
-    if !CAPTURE.with_borrow(|capture| capture.is_some()) {
+    if !CAPTURE.with_borrow(Option::is_some) {
         return;
     }
     let tx = &context.transaction_context;
@@ -138,7 +142,7 @@ pub(crate) fn instrument_invocations(context: &mut InvokeContext<'_, '_>) {
         solana_sdk_ids::bpf_loader_upgradeable::ID,
         solana_sdk_ids::loader_v4::ID,
     ];
-    let keys: std::collections::BTreeSet<_> = accounts.chain(loaders).collect();
+    let keys: BTreeSet<_> = accounts.chain(loaders).collect();
     let cache = &mut context.program_cache_for_tx_batch;
     for key in keys {
         let Some(entry) = cache.find(&key) else {
@@ -193,12 +197,12 @@ fn register_builtin(program: &mut BuiltinProgram<Context>, name: &str) -> Result
     program.register_function(
         name,
         (observe_builtin, |jit| {
-            jit.emit_external_call(observe_builtin)
+            jit.emit_external_call(observe_builtin);
         }),
     )
 }
 
-fn observe_builtin(mut address: VmAddress, a: u64, b: u64, c: u64, d: u64, e: u64) {
+fn observe_builtin(mut address: VmAddress, arg1: u64, arg2: u64, arg3: u64, arg4: u64, arg5: u64) {
     // SAFETY: the dispatcher owns this VM address for the duration of the call.
     // forward reborrows the VM exactly as the upstream dispatcher does.
     unsafe {
@@ -214,11 +218,8 @@ fn observe_builtin(mut address: VmAddress, a: u64, b: u64, c: u64, d: u64, e: u6
             let owner = ix
                 .get_program_owner()
                 .expect("Agave already resolved the owner");
-            let builtin = if owner == solana_sdk_ids::native_loader::ID {
-                program
-            } else {
-                owner
-            };
+            let is_native = owner == solana_sdk_ids::native_loader::ID;
+            let builtin = if is_native { program } else { owner };
             let frame_index = ix.get_index_in_trace();
             let parent_index = (ix.get_stack_height() > 1).then(|| ix.get_index_of_caller());
             let original = CAPTURE.with_borrow(|capture| {
@@ -228,24 +229,26 @@ fn observe_builtin(mut address: VmAddress, a: u64, b: u64, c: u64, d: u64, e: u6
                     .expect("every wrapped builtin has an original function in this capture")
             });
             let before = context.get_remaining();
-            let guest_heap_cost = solana_program_runtime::vm::calculate_heap_cost(
-                context.get_compute_budget().heap_size,
-                context.get_execution_cost().heap_cost,
-            );
-            forward(vm, original, [a, b, c, d, e]);
+            let guest_heap_cost = (!is_native).then(|| {
+                solana_program_runtime::vm::calculate_heap_cost(
+                    context.get_compute_budget().heap_size,
+                    context.get_execution_cost().heap_cost,
+                )
+            });
+            forward(vm, original, [arg1, arg2, arg3, arg4, arg5]);
             let succeeded = vm.program_result.is_ok();
             let instruction_error = match &vm.program_result {
                 ProgramResult::Err(EbpfError::SyscallError(error)) => {
                     error.downcast_ref::<InstructionError>().cloned()
                 }
-                _ => None,
+                ProgramResult::Ok(_) | ProgramResult::Err(_) => None,
             };
             let vm_error = match &vm.program_result {
                 ProgramResult::Err(e) if instruction_error.is_none() => Some(e.to_string()),
-                _ => None,
+                ProgramResult::Ok(_) | ProgramResult::Err(_) => None,
             };
-            let inclusive_cu = before - vm.context().get_remaining();
-            let heap_setup_exhausted = before < guest_heap_cost
+            let inclusive_cu = before.saturating_sub(vm.context().get_remaining());
+            let heap_setup_exhausted = guest_heap_cost.is_some_and(|heap| before < heap)
                 && inclusive_cu == before
                 && instruction_error == Some(InstructionError::ProgramEnvironmentSetupFailure)
                 && vm.context().get_log_collector().is_some_and(|log| {
@@ -262,17 +265,18 @@ fn observe_builtin(mut address: VmAddress, a: u64, b: u64, c: u64, d: u64, e: u6
                     Some(EbpfError::ExceededMaxInstructions)
                 ),
                 ProgramResult::Err(EbpfError::ExceededMaxInstructions) => true,
-                _ => false,
+                ProgramResult::Ok(_) | ProgramResult::Err(_) => false,
             };
             CAPTURE.with_borrow_mut(|capture| {
                 if let Some(capture) = capture {
+                    capture.invocation_cu.insert(frame_index, inclusive_cu);
                     capture.trace.invocations.push(InvocationCharge {
                         frame_index,
                         parent_index,
                         program_id: program.to_string(),
                         entry_remaining_cu: Some(before),
                         inclusive_cu,
-                        guest_heap_cost: Some(guest_heap_cost),
+                        guest_heap_cost,
                         heap_setup_exhausted,
                         succeeded,
                         instruction_error,
@@ -295,7 +299,7 @@ fn observe_syscall(
     // derived from it is held across another access to the address.
     unsafe {
         address.with_vm(|vm| {
-            if !CAPTURE.with_borrow(|capture| capture.is_some()) {
+            if !CAPTURE.with_borrow(Option::is_some) {
                 forward(vm, original, args);
                 return;
             }
@@ -303,7 +307,9 @@ fn observe_syscall(
             let trace_index = vm.register_trace.len().checked_sub(1);
             // BuiltinFunctionDefinition::vm deducts this batch immediately before
             // entering the syscall. It belongs to the guest PCs, including the call.
-            let pending_guest = vm.previous_instruction_meter - vm.due_insn_count;
+            let pending_guest = vm
+                .previous_instruction_meter
+                .saturating_sub(vm.due_insn_count);
             let ctx = vm.context();
             let remaining = ctx.get_remaining();
             let guest_batch_cu = pending_guest.min(remaining);
@@ -318,10 +324,10 @@ fn observe_syscall(
                 && matches!(vm.program_result, ProgramResult::Ok(0));
             let error = match &vm.program_result {
                 ProgramResult::Err(e) => Some(e.to_string()),
-                _ => None,
+                ProgramResult::Ok(_) => None,
             };
             let ctx = vm.context();
-            let inclusive_cu = before - ctx.get_remaining();
+            let inclusive_cu = before.saturating_sub(ctx.get_remaining());
             let attempt_cost = ctx.get_execution_cost().create_program_address_units;
             let child_frames: Vec<_> = (first_child
                 ..ctx.transaction_context.get_instruction_trace_length())
@@ -335,13 +341,8 @@ fn observe_syscall(
                 if let Some(capture) = capture {
                     let exclusive_cu =
                         child_frames.iter().try_fold(inclusive_cu, |remaining, id| {
-                            let child = capture
-                                .trace
-                                .invocations
-                                .iter()
-                                .rev()
-                                .find(|c| c.frame_index == *id)?;
-                            remaining.checked_sub(child.inclusive_cu)
+                            let child_cu = capture.invocation_cu.get(id)?;
+                            remaining.checked_sub(*child_cu)
                         });
                     let pda_attempts = exclusive_cu.and_then(|cu| {
                         (found_pda
@@ -373,6 +374,9 @@ fn observe_syscall(
 // when the guest may not produce a complete instruction trace.
 macro_rules! syscall_observers {
     ($($name:ident),+ $(,)?) => {
+        #[cfg(test)]
+        const OBSERVED_SYSCALLS: &[&str] = &[$(stringify!($name)),+];
+
         fn register_syscalls(program: &mut BuiltinProgram<Context>, _: &str) -> Result<(), ElfError> {
             $({
                 const NAME: &str = stringify!($name);
@@ -632,6 +636,101 @@ mod tests {
                 call.exclusive_cu,
                 Some(1_500 * (256 - u64::from(wanted_bump)))
             );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn all_registered_syscalls_are_observed() {
+        use litesvm::LiteSVM;
+
+        let mut all_active = LiteSVM::new_debuggable(true).get_feature_set_ref().clone();
+        let inactive: Vec<_> = all_active.inactive().iter().copied().collect();
+        for id in inactive {
+            all_active.activate(&id, 0);
+        }
+        let all_inactive = Default::default();
+        let stock = LiteSVM::new_debuggable(false);
+        let stock_registry = stock
+            .accounts_db()
+            .environments
+            .get_env_for_execution()
+            .get_function_registry();
+        for (label, mut svm) in [
+            (
+                "default",
+                super::instrument(LiteSVM::new_debuggable(true)).with_default_programs(),
+            ),
+            (
+                "all-active-after-instrument",
+                super::instrument(LiteSVM::new_debuggable(true))
+                    .with_default_programs()
+                    .with_feature_set(all_active),
+            ),
+            (
+                "all-inactive",
+                super::instrument(LiteSVM::new_debuggable(true).with_feature_set(all_inactive))
+                    .with_default_programs(),
+            ),
+        ] {
+            let _ = svm.rebuild_caches();
+            let env = svm.accounts_db().environments.get_env_for_execution();
+            let mut missing = Vec::new();
+            let mut unwrapped = Vec::new();
+            for (_key, (name, (fn_ptr, _jit))) in env.get_function_registry().iter() {
+                let name = String::from_utf8_lossy(name);
+                if name == "svm_profiler_observer" {
+                    continue;
+                }
+                if !super::OBSERVED_SYSCALLS.contains(&name.as_ref()) {
+                    missing.push(name.into_owned());
+                } else if let Some((_, (orig, _))) = stock_registry.lookup_by_name(name.as_bytes())
+                    && std::ptr::fn_addr_eq(fn_ptr, orig)
+                {
+                    unwrapped.push(name.into_owned());
+                }
+            }
+            missing.sort();
+            unwrapped.sort();
+            assert!(
+                missing.is_empty(),
+                "{label}: unobserved syscalls registered in Agave/LiteSVM: {missing:?}"
+            );
+            assert!(
+                unwrapped.is_empty(),
+                "{label}: syscalls lost observer wrapping: {unwrapped:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn partial_syscall_budget_attributes_guest_and_syscall_cu() -> anyhow::Result<()> {
+        let base_fx = fixture(json!([
+            {"program_id": MEMO, "data": STANDARD.encode("memo")},
+        ]));
+        let base_run = runner::run(&base_fx, Path::new("."))?;
+        let batch = base_run.meter.syscalls[0].guest_batch_cu;
+        for (delta, expected_guest, expected_syscall) in [
+            (-1i64, batch - 1, 0),
+            (0, batch, 0),
+            (5, batch, 5),
+            (10, batch, 10),
+        ] {
+            let limit = u32::try_from(150i64 + i64::try_from(batch)? + delta)?;
+            let mut data = vec![2u8];
+            data.extend_from_slice(&limit.to_le_bytes());
+            let fx = fixture(json!([
+                {"program_id": "ComputeBudget111111111111111111111111111111",
+                 "data": STANDARD.encode(data)},
+                {"program_id": MEMO, "data": STANDARD.encode("memo")},
+            ]));
+            let run = runner::run(&fx, Path::new("."))?;
+            let profile = crate::profile::from_run("pre-syscall", run, &Default::default())?;
+            let frame = &profile.frames[1];
+            assert_eq!(frame.guest_cu, expected_guest, "delta={delta}");
+            assert_eq!(frame.syscall_cu, expected_syscall, "delta={delta}");
+            assert_eq!(frame.runtime_cu, Some(0), "delta={delta}");
+            assert_eq!(profile.unattributed_cu, 0, "delta={delta}");
         }
         Ok(())
     }

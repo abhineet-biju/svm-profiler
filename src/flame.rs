@@ -1,10 +1,11 @@
 //! Compute-unit flame graphs from metered invocations and observed guest call stacks.
 
-use std::{cmp::Reverse, collections::BTreeMap, fmt::Write as _};
+use std::{cmp::Reverse, fmt::Write as _};
 
 use anyhow::{Context, Result, ensure};
 
 use crate::{
+    hash::FxHashMap,
     profile::{Invocation, Profile},
     view::program_name,
 };
@@ -51,6 +52,7 @@ impl FlameNode {
     }
 
     /// Brendan Gregg folded stacks. Each positive weight is exclusive, in CU.
+    #[must_use]
     pub fn folded(&self) -> String {
         fn visit(node: &FlameNode, path: &mut String, output: &mut String) {
             let prefix = path.len();
@@ -112,14 +114,14 @@ impl Builder {
         &mut self,
         root: usize,
         f: &Invocation,
-        child_sites: &mut BTreeMap<(usize, usize), usize>,
+        child_sites: &mut FxHashMap<(usize, usize), usize>,
     ) -> Result<()> {
-        let names: BTreeMap<_, _> = f
+        let names: FxHashMap<_, _> = f
             .functions
             .iter()
             .filter_map(|fun| Some((fun.entry_pc, fun.name.as_deref()?)))
             .collect();
-        let mut functions = BTreeMap::new();
+        let mut functions = FxHashMap::default();
         let mut guest = |parent, pc| {
             *functions.entry((parent, pc)).or_insert_with(|| {
                 let name = names.get(&pc).map_or_else(
@@ -142,7 +144,7 @@ impl Builder {
                 .context("missing guest stack in flame graph")?;
             self.add(stack, site.guest_cu)?;
         }
-        let mut syscalls = BTreeMap::new();
+        let mut syscalls = FxHashMap::default();
         for call in &f.syscalls {
             let stack = match call.stack {
                 Some(id) => *stacks
@@ -247,6 +249,10 @@ impl Builder {
 }
 
 /// Build a physical call tree. Child CPIs sit under their observed syscall when available.
+///
+/// # Errors
+///
+/// Returns an error if invocation parents, stacks, or compute totals do not reconcile.
 pub fn graph(profile: &Profile) -> Result<FlameNode> {
     let mut tree = Builder {
         nodes: Vec::new(),
@@ -259,8 +265,8 @@ pub fn graph(profile: &Profile) -> Result<FlameNode> {
     );
     tree.nodes[root].boundary = Some(profile.transaction_cu);
     tree.nodes[root].node.succeeded = Some(profile.outcome.error.is_none());
-    let mut invocations = BTreeMap::new();
-    let mut child_sites = BTreeMap::new();
+    let mut invocations = FxHashMap::default();
+    let mut child_sites = FxHashMap::default();
     let mut frames: Vec<_> = profile.frames.iter().collect();
     frames.sort_by_key(|frame| (frame.depth, frame.index));
     for frame in frames {

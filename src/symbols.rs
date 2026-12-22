@@ -1,5 +1,6 @@
 //! Map interpreter instruction indices to ELF symbols and DWARF inline frames.
-use std::{borrow::Cow, collections::BTreeMap, ops::Range, rc::Rc};
+
+use std::{borrow::Cow, ops::Range, rc::Rc};
 
 use addr2line::Context;
 use anyhow::{Context as _, Result, ensure};
@@ -7,11 +8,13 @@ use gimli::{Dwarf, EndianRcSlice, LittleEndian};
 use object::{Object, ObjectSection, ObjectSegment, ObjectSymbol, SegmentFlags, SymbolKind};
 use serde::{Deserialize, Serialize};
 
+use crate::hash::FxHashMap;
+
 const SLOT_BYTES: u64 = 8;
 type DwarfReader = EndianRcSlice<LittleEndian>;
 
 /// A frame reported by debug information or an unambiguous ELF function symbol.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct SourceFrame {
     pub function: Option<String>,
     pub file: Option<String>,
@@ -21,14 +24,106 @@ pub struct SourceFrame {
     pub phase: Option<String>,
 }
 
+/// Sorted, non-overlapping address ranges mapping code addresses to interned symbol names.
+struct SymbolTable {
+    names: Vec<String>,
+    /// Strictly ascending `(start_address, Option<name_index>)` transitions.
+    ranges: Vec<(u64, Option<u32>)>,
+}
+
+impl SymbolTable {
+    fn from_elf(file: &object::File<'_>, text: &Range<u64>) -> Self {
+        let mut names = Vec::new();
+        let mut name_ids = FxHashMap::<String, u32>::default();
+        let mut events: Vec<(u64, u32, bool)> = Vec::new();
+
+        for symbol in file.symbols().chain(file.dynamic_symbols()) {
+            let start = symbol.address();
+            if symbol.kind() != SymbolKind::Text
+                || !symbol.is_definition()
+                || !text.contains(&start)
+            {
+                continue;
+            }
+            let Ok(raw) = symbol.name() else { continue };
+            if raw.is_empty() {
+                continue;
+            }
+            // A size-zero symbol identifies its entry only. Extending it to the next
+            // symbol can label thousands of instructions incorrectly on stripped builds.
+            let end = start.saturating_add(symbol.size().max(1)).min(text.end);
+            let demangled = addr2line::demangle_auto(Cow::Borrowed(raw), None).into_owned();
+            let id = match name_ids.get(&demangled) {
+                Some(&id) => id,
+                None => {
+                    let Ok(id) = u32::try_from(names.len()) else {
+                        continue;
+                    };
+                    names.push(demangled.clone());
+                    name_ids.insert(demangled, id);
+                    id
+                }
+            };
+            events.push((start, id, true));
+            events.push((end, id, false));
+        }
+
+        if events.is_empty() {
+            return Self {
+                names,
+                ranges: Vec::new(),
+            };
+        }
+
+        events.sort_unstable_by_key(|&(addr, _, _)| addr);
+        let mut active = FxHashMap::<u32, usize>::default();
+        let mut ranges = Vec::with_capacity(events.len() / 2);
+        let mut index = 0;
+        while index < events.len() {
+            let addr = events[index].0;
+            while index < events.len() && events[index].0 == addr {
+                let (_, id, starts) = events[index];
+                if starts {
+                    *active.entry(id).or_default() += 1;
+                } else if let Some(count) = active.get_mut(&id) {
+                    *count -= 1;
+                    if *count == 0 {
+                        active.remove(&id);
+                    }
+                }
+                index += 1;
+            }
+            // Identical code folding can leave several distinct source functions at
+            // one address. The symbol table provides no evidence for choosing one.
+            let unique = (active.len() == 1).then(|| *active.keys().next().expect("non-empty"));
+            if ranges.last().is_none_or(|&(_, prev)| prev != unique) {
+                ranges.push((addr, unique));
+            }
+        }
+        Self { names, ranges }
+    }
+
+    fn lookup(&self, address: u64) -> Option<&str> {
+        let pos = self.ranges.partition_point(|&(start, _)| start <= address);
+        let id = self.ranges.get(pos.checked_sub(1)?)?.1?;
+        self.names.get(id as usize).map(String::as_str)
+    }
+}
+
+/// Resolves sBPF instruction indices to DWARF inline frames and ELF function names.
 pub struct Symbolizer {
     text: Range<u64>,
-    dwarf: Context<DwarfReader>,
-    symbols: BTreeMap<u64, Option<String>>,
+    dwarf: Option<Context<DwarfReader>>,
+    symbols: SymbolTable,
 }
 
 impl Symbolizer {
     /// Load debug information from the executable or a verified companion ELF.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if either ELF is malformed, the companion does not match the
+    /// executable's code layout or identity, or DWARF sections fail to parse.
     pub fn from_elf(program: &[u8], sidecar: Option<&[u8]>) -> Result<Self> {
         let elf = parse_sbpf(program)?;
         let text = code_range(&elf)?;
@@ -40,23 +135,34 @@ impl Symbolizer {
         } else {
             elf
         };
-        let dwarf = Dwarf::load(|id| -> Result<DwarfReader> {
-            let data = symbols
-                .section_by_name(id.name())
-                .map(|section| section.uncompressed_data())
-                .transpose()?;
-            let bytes = data.map_or_else(Rc::default, |data| Rc::from(data.as_ref()));
-            Ok(EndianRcSlice::new(bytes, LittleEndian))
-        })?;
+        let has_dwarf = symbols.section_by_name(".debug_info").is_some()
+            || symbols.section_by_name(".debug_line").is_some();
+        let dwarf = if has_dwarf {
+            let dwarf = Dwarf::load(|id| -> Result<DwarfReader> {
+                let data = symbols
+                    .section_by_name(id.name())
+                    .map(|section| section.uncompressed_data())
+                    .transpose()?;
+                let bytes = data.map_or_else(Rc::default, |data| Rc::from(data.as_ref()));
+                Ok(EndianRcSlice::new(bytes, LittleEndian))
+            })?;
+            Some(Context::from_dwarf(dwarf).context("reading DWARF")?)
+        } else {
+            None
+        };
         Ok(Self {
-            dwarf: Context::from_dwarf(dwarf).context("reading DWARF")?,
-            symbols: function_ranges(&symbols, &text),
+            dwarf,
+            symbols: SymbolTable::from_elf(&symbols, &text),
             text,
         })
     }
 
     /// Resolve an instruction index relative to the start of the executable code.
     /// Frames run from the innermost inlined function to the physical function.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if DWARF decoding or symbol demangling fails.
     pub fn resolve(&self, pc: u64) -> Result<Vec<SourceFrame>> {
         let Some(address) = pc
             .checked_mul(SLOT_BYTES)
@@ -68,39 +174,36 @@ impl Symbolizer {
             return Ok(Vec::new());
         }
         let mut frames = Vec::new();
-        let mut locations = self.dwarf.find_frames(address).skip_all_loads()?;
-        while let Some(frame) = locations.next()? {
-            let function = frame
-                .function
-                .as_ref()
-                .map(|name| name.demangle())
-                .transpose()?
-                .map(Cow::into_owned);
-            let location = frame.location.as_ref();
-            frames.push(SourceFrame {
-                phase: function.as_deref().and_then(phase).map(str::to_owned),
-                function,
-                file: location.and_then(|loc| loc.file.map(str::to_owned)),
-                line: location.and_then(|loc| loc.line),
-                column: location.and_then(|loc| loc.column),
-            });
+        if let Some(dwarf) = &self.dwarf {
+            let mut locations = dwarf.find_frames(address).skip_all_loads()?;
+            while let Some(frame) = locations.next()? {
+                let function = frame
+                    .function
+                    .as_ref()
+                    .map(|name| name.demangle())
+                    .transpose()?
+                    .map(Cow::into_owned);
+                let location = frame.location.as_ref();
+                frames.push(SourceFrame {
+                    phase: function.as_deref().and_then(phase).map(str::to_owned),
+                    function,
+                    file: location.and_then(|loc| loc.file.map(str::to_owned)),
+                    line: location.and_then(|loc| loc.line),
+                    column: location.and_then(|loc| loc.column),
+                });
+            }
         }
-        if let Some(name) = self
-            .symbols
-            .range(..=address)
-            .next_back()
-            .and_then(|(_, value)| value.as_ref())
-        {
+        if let Some(name) = self.symbols.lookup(address) {
             if frames.is_empty() {
                 frames.push(SourceFrame {
-                    function: Some(name.clone()),
+                    function: Some(name.to_owned()),
                     file: None,
                     line: None,
                     column: None,
                     phase: phase(name).map(str::to_owned),
                 });
             } else if let Some(outer) = frames.last_mut().filter(|frame| frame.function.is_none()) {
-                outer.function = Some(name.clone());
+                outer.function = Some(name.to_owned());
                 outer.phase = phase(name).map(str::to_owned);
             }
         }
@@ -214,52 +317,6 @@ fn verify_companion(
     Ok(())
 }
 
-fn function_ranges(file: &object::File<'_>, text: &Range<u64>) -> BTreeMap<u64, Option<String>> {
-    let mut boundaries: BTreeMap<u64, Vec<(String, bool)>> = BTreeMap::new();
-    for symbol in file.symbols().chain(file.dynamic_symbols()) {
-        let start = symbol.address();
-        if symbol.kind() != SymbolKind::Text || !symbol.is_definition() || !text.contains(&start) {
-            continue;
-        }
-        let Ok(raw) = symbol.name() else { continue };
-        if raw.is_empty() {
-            continue;
-        }
-        // A size-zero symbol identifies its entry only. Extending it to the next
-        // symbol can label thousands of instructions incorrectly on stripped builds.
-        let end = start.saturating_add(symbol.size().max(1)).min(text.end);
-        let name = addr2line::demangle_auto(Cow::Borrowed(raw), None).into_owned();
-        boundaries
-            .entry(start)
-            .or_default()
-            .push((name.clone(), true));
-        boundaries.entry(end).or_default().push((name, false));
-    }
-    let mut active: BTreeMap<String, usize> = BTreeMap::new();
-    let mut ranges = BTreeMap::new();
-    for (addr, events) in boundaries {
-        for (name, starts) in events {
-            if starts {
-                *active.entry(name).or_default() += 1;
-            } else if let Some(count) = active.get_mut(&name) {
-                *count -= 1;
-                if *count == 0 {
-                    active.remove(&name);
-                }
-            }
-        }
-        // Identical code folding can leave several distinct source functions at
-        // one address. The symbol table provides no evidence for choosing one.
-        let name = if active.len() == 1 {
-            active.keys().next().cloned()
-        } else {
-            None
-        };
-        ranges.insert(addr, name);
-    }
-    ranges
-}
-
 fn phase(name: &str) -> Option<&'static str> {
     if name.starts_with('<')
         && let Some((_, implementation)) = name.rsplit_once(" as ")
@@ -306,6 +363,11 @@ fn phase(name: &str) -> Option<&'static str> {
         || name.starts_with("solana_cpi::invoke")
         || name.starts_with("solana_cpi::cpi::invoke")
         || name.starts_with("solana_invoke::invoke")
+        || name.starts_with("solana_program::program::invoke")
+        || name.starts_with("anchor_lang::cpi::")
+        || name.starts_with("anchor_spl::token::")
+        || name.starts_with("anchor_spl::token_interface::")
+        || name.starts_with("anchor_spl::associated_token::")
         || ([
             "<pinocchio_token::instructions::",
             "<pinocchio_associated_token_account::instructions::",
@@ -316,7 +378,20 @@ fn phase(name: &str) -> Option<&'static str> {
             && (name.ends_with(">::invoke") || name.ends_with(">::invoke_signed")))
     {
         Some("CPI preparation and invocation")
-    } else if name.starts_with("solana_program_entrypoint::deserialize") {
+    } else if name.starts_with("<anchor_lang::accounts::account_loader::AccountLoader<")
+        && (name.contains(">::load")
+            || name.contains(">::load_mut")
+            || name.contains(">::load_init"))
+    {
+        Some("Anchor zero-copy account load")
+    } else if name.starts_with("bytemuck::from_bytes")
+        || name.starts_with("bytemuck::try_from_bytes")
+        || name.starts_with("bytemuck::pod_read_unaligned")
+    {
+        Some("Zero-copy deserialization")
+    } else if name.starts_with("solana_program_entrypoint::deserialize")
+        || name.starts_with("solana_program::entrypoint::deserialize")
+    {
         Some("Solana entrypoint parsing")
     } else {
         None

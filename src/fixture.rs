@@ -1,4 +1,4 @@
-//! Portable inputs for a single transaction in the pinned LiteSVM runtime.
+//! Portable inputs for a single transaction in the pinned `LiteSVM` runtime.
 
 mod capture;
 mod node;
@@ -24,7 +24,7 @@ use solana_signature::Signature;
 use solana_transaction::versioned::VersionedTransaction;
 
 /// A version 1 JSON fixture. Paths are resolved relative to the fixture file.
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Fixture {
     pub version: u32,
@@ -55,7 +55,7 @@ pub struct Fixture {
 }
 
 /// Transaction verification and the recent blockhash of a captured test VM.
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ReplayChecks {
     pub verify_signatures: bool,
@@ -65,7 +65,7 @@ pub struct ReplayChecks {
 }
 
 /// A release ELF and its optional companion with debug information.
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Program {
     #[serde(with = "address")]
@@ -76,7 +76,7 @@ pub struct Program {
     pub loader: Option<String>,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FixtureAccount {
     #[serde(with = "address")]
@@ -92,7 +92,7 @@ pub struct FixtureAccount {
     pub rent_epoch: u64,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FixtureInstruction {
     #[serde(with = "address")]
@@ -103,7 +103,7 @@ pub struct FixtureInstruction {
     pub data: String,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FixtureMeta {
     #[serde(with = "address")]
@@ -117,11 +117,16 @@ pub struct FixtureMeta {
 pub(crate) struct Inputs {
     programs: Vec<(Address, Address, Vec<u8>)>,
     accounts: Vec<(Address, Account)>,
+    generated_storage: BTreeSet<Address>,
     clock: Option<Clock>,
 }
 
 impl Fixture {
     /// Reads and validates a fixture's schema.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the file cannot be read, parsed as JSON, or fails validation.
     pub fn load(path: &Path) -> Result<Self> {
         let bytes = fs::read(path).with_context(|| format!("read fixture {}", path.display()))?;
         let fixture: Self = serde_json::from_slice(&bytes)
@@ -131,6 +136,10 @@ impl Fixture {
     }
 
     /// Restores the fixture's programs, accounts, sysvars and transaction checks into a VM.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if fixture inputs cannot be loaded or applied to the VM.
     pub fn load_vm(&self, directory: &Path, svm: LiteSVM) -> Result<LiteSVM> {
         self.prepare_vm(svm, &self.inputs(directory)?)
     }
@@ -272,13 +281,29 @@ impl Fixture {
                 .unwrap_or(bpf_loader_upgradeable::ID);
             programs.push((spec.id, loader, elf));
         }
+        let generated_storage = programs
+            .iter()
+            .map(|(id, loader, _)| {
+                if loader == &bpf_loader_upgradeable::ID {
+                    Address::find_program_address(&[id.as_ref()], loader).0
+                } else {
+                    *id
+                }
+            })
+            .collect();
         Ok(Inputs {
             accounts,
             programs,
+            generated_storage,
             clock: self.clock.clone(),
         })
     }
 
+    /// Build or decode the fixture's [`VersionedTransaction`].
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the wire transaction, payer, or instructions are invalid.
     pub fn message(&self, svm: &LiteSVM) -> Result<VersionedTransaction> {
         if let Some(encoded) = &self.transaction {
             let bytes = STANDARD
@@ -333,23 +358,13 @@ impl Fixture {
 
 impl Inputs {
     pub(crate) fn generated_storage(&self) -> BTreeSet<Address> {
-        self.programs
-            .iter()
-            .map(|(id, loader, _)| {
-                if loader == &bpf_loader_upgradeable::ID {
-                    Address::find_program_address(&[id.as_ref()], loader).0
-                } else {
-                    *id
-                }
-            })
-            .collect()
+        self.generated_storage.clone()
     }
 
     pub(crate) fn apply(&self, svm: &mut LiteSVM) -> Result<()> {
-        let generated = self.generated_storage();
         for (address, _) in &self.accounts {
             ensure!(
-                !generated.contains(address),
+                !self.generated_storage.contains(address),
                 "account {address} collides with generated program storage"
             );
         }
