@@ -8,8 +8,8 @@ function createReportTables({profile, container, onSelectFrame}) {
         phases: ["Phases", "Filter by phase"],
         logs: ["Program logs", "Filter logs"],
         accounts: ["Account changes", "Filter by address or owner"],
-        coverage: ["CU coverage"],
-        provenance: ["Replay provenance"],
+        coverage: ["CU coverage", "Filter coverage"],
+        provenance: ["Replay provenance", "Filter provenance"],
     };
     const frameViews = new Set(["functions", "sites", "syscalls", "phases"]);
     const pageSize = 30;
@@ -84,9 +84,20 @@ function createReportTables({profile, container, onSelectFrame}) {
     const note = text => make("p", text, "detail-note");
     const numeric = value => make("td", num(value), "numeric");
 
+    function cost(value, kind = "guest") {
+        const cell = numeric(value);
+        cell.classList.add(kind);
+        cuMeter(cell, value, frame.inclusive_cu ?? profile.transaction_cu);
+        return cell;
+    }
+
     function facts(cell, entries) {
         const dl = make("dl", null, "detail-facts");
-        for (const [name, value] of entries) dl.append(make("dt", name), make("dd", value));
+        for (const [name, value] of entries) {
+            if (cell === scroll && !(name + " " + value).toLowerCase().includes(search.value.trim().toLowerCase())) continue;
+            dl.append(make("dt", name), make("dd", value));
+        }
+        if (!dl.childElementCount) { cell.append(note("No matches.")); return; }
         cell.append(dl);
     }
 
@@ -182,7 +193,7 @@ function createReportTables({profile, container, onSelectFrame}) {
         });
         const caption = [site.source.map(location).find(Boolean), site.phase?.name].filter(Boolean).join(" · ");
         if (caption) cell.append(note(caption));
-        row.append(numeric(site.guest_cu), numeric(site.syscall_cu));
+        row.append(cost(site.guest_cu), cost(site.syscall_cu, "syscall"));
     }
 
     function functionRow({fn, rank}, row) {
@@ -195,7 +206,7 @@ function createReportTables({profile, container, onSelectFrame}) {
             if (names) box.append(note([...names].join(", ")));
             box.append(button("Source sites for PC " + fn.entry_pc, () => showSites({pc:fn.entry_pc}), "detail-disclosure"));
         });
-        row.append(numeric(fn.guest_cu + fn.syscall_cu));
+        row.append(cost(fn.guest_cu + fn.syscall_cu));
     }
 
     function syscallRow(call, row) {
@@ -210,7 +221,7 @@ function createReportTables({profile, container, onSelectFrame}) {
         });
         if (call.error) cell.append(note("Failed"));
         if (call.pda_attempts != null) cell.append(note(num(call.pda_attempts) + (call.pda_attempts === 1 ? " PDA bump attempt" : " PDA bump attempts")));
-        row.append(make("td", call.pc ?? "—", "numeric"), numeric(call.exclusive_cu), numeric(call.inclusive_cu));
+        row.append(make("td", call.pc ?? "—", "numeric"), cost(call.exclusive_cu, "syscall"), cost(call.inclusive_cu, "syscall"));
     }
 
     function paginate(rows, headers, draw, empty) {
@@ -249,7 +260,7 @@ function createReportTables({profile, container, onSelectFrame}) {
             const cell = row.insertCell();
             if (phase.runtime) cell.textContent = phase.name;
             else cell.append(button(phase.name, () => showSites({phase:phase.name}), "detail-disclosure"));
-            row.append(numeric(phase.guest_cu), numeric(phase.syscall_cu), numeric(phase.runtime ? runtime_cu : null));
+            row.append(cost(phase.guest_cu), cost(phase.syscall_cu, "syscall"), cost(phase.runtime ? runtime_cu : null, "runtime"));
         }, "No measured phase costs.");
     }
 

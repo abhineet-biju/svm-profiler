@@ -9,10 +9,40 @@
 </head>
 <body data-pane="stack">
 <header class="masthead">
+  <svg class="brand" viewBox="0 0 32 32" aria-hidden="true">
+    <path fill="#72e7cd" d="M1 22l15 7 15-7v4l-15 6-15-6z"/>
+    <path fill="#828aff" d="M1 14l15 7 15-7v5l-15 6-15-6z"/>
+    <path fill="#c3bcff" d="M1 8l15-7 15 7-15 7z"/>
+  </svg>
   <h1>SVM Profiler</h1><span class="slash" aria-hidden="true">/</span><span id="report-name"></span>
+  <svg class="contours" viewBox="0 0 600 54" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="spectrum">
+        <stop stop-color="#a59bff" stop-opacity="0"/>
+        <stop offset=".42" stop-color="#a59bff"/>
+        <stop offset=".7" stop-color="#64dfc6"/>
+        <stop offset="1" stop-color="#64dfc6" stop-opacity="0"/>
+      </linearGradient>
+      <path id="ridge" d="M0 30 C120 10 140 60 220 24 S300 54 370 18 S450 36 600 18"/>
+    </defs>
+    <g fill="none" stroke="url(#spectrum)" stroke-width="1">
+      <use href="#ridge" y="-16"/><use href="#ridge" y="-12"/><use href="#ridge" y="-8"/>
+      <use href="#ridge" y="-4"/><use href="#ridge"/><use href="#ridge" y="4"/>
+      <use href="#ridge" y="8"/><use href="#ridge" y="12"/><use href="#ridge" y="16"/>
+    </g>
+  </svg>
   <button type="button" id="mismatch" hidden>Replay differs</button>
   <button type="button" id="report-status"></button>
 </header>
+<section class="overview" aria-label="Transaction summary">
+  <div class="total">Total CU<strong id="total-cu"></strong></div>
+  <div class="split">
+    <div id="cu-bar" aria-hidden="true"></div>
+    <div id="cu-key"></div>
+  </div>
+  <div>Fee · lamports<strong id="fee"></strong></div>
+  <div>Slot<strong id="slot"></strong></div>
+</section>
 <nav class="pane-switch" aria-label="Report panes">
   <button type="button" data-pane="tree" aria-controls="tree-pane" aria-pressed="false">Invocations</button>
   <button type="button" data-pane="stack" aria-controls="stack-pane" aria-pressed="true">Flame graph</button>
@@ -20,13 +50,13 @@
 </nav>
 <main class="workbench">
   <section class="tree-pane pane" id="tree-pane" aria-labelledby="tree-heading">
-    <div class="section-head"><h2 id="tree-heading">Invocation tree</h2></div>
+    <div class="section-head"><h2 id="tree-heading"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 2v14h7M4 8h7"/><circle cx="14" cy="8" r="2.5"/><circle cx="14" cy="16" r="2.5"/></svg>Invocation tree</h2><span id="frame-count"></span></div>
     <div id="invocation-tree" aria-label="Invocation tree"></div>
   </section>
   <div class="stack-pane pane" id="stack-pane">
     <section class="graph-pane" aria-labelledby="graph-heading">
       <div class="graph-head section-head">
-        <h2 id="graph-heading">Flame graph</h2>
+        <h2 id="graph-heading"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1 4h18M1 9h10m2 0h6M1 14h4m2 0h4m3 0h3"/></svg>Flame graph</h2>
         <ul class="legend" aria-label="Graph colors">
           <li title="Program invocations and guest call stacks"><i class="swatch guest"></i>Program</li>
           <li title="Host syscall"><i class="swatch syscall"></i>Syscall</li>

@@ -27,6 +27,39 @@ function button(label, fn, cls) {
     return element;
 }
 
+function cuMeter(node, value, total) {
+    if (value == null || !total) return;
+    const share = 100 * Number(value) / Number(total);
+    node.style.setProperty("--share", Math.min(100, share) + "%");
+    node.classList.add("cu-meter");
+    node.title = num(value) + " CU · " + share.toFixed(2) + "% of " + num(total) + " CU";
+}
+
+function renderSummary() {
+    byId("total-cu").textContent = num(profile.transaction_cu);
+    byId("fee").textContent = num(profile.outcome.fee);
+    byId("slot").textContent = String(profile.slot);
+    byId("frame-count").textContent = num(profile.frames.length);
+    const totals = {Guest: 0, Syscall: 0, Runtime: 0};
+    for (const frame of profile.frames) {
+        totals.Guest += frame.guest_cu;
+        totals.Syscall += frame.syscall_cu;
+        totals.Runtime += frame.runtime_cu ?? 0;
+    }
+    if (profile.unattributed_cu) totals.Unattributed = profile.unattributed_cu;
+    for (const [label, value] of Object.entries(totals)) {
+        const kind = label.toLowerCase();
+        const segment = make("span", null, kind);
+        segment.style.flexGrow = value;
+        byId("cu-bar").append(segment);
+        const key = make("span", null, kind);
+        key.append(make("i", null, "swatch"), label, make("b", num(value)));
+        key.title = profile.transaction_cu ? (100 * value / profile.transaction_cu).toFixed(2) + "% of transaction CU" : "0 CU";
+        byId("cu-key").append(key);
+    }
+}
+renderSummary();
+
 let noticeTimer;
 function notify(message) {
     const notice = byId("notice");

@@ -73,7 +73,9 @@ function createInspector({profile, frames, programName, num, selectFrame, notify
         row.title = frame ? label(id) + "\n" + frame.program : "Transaction";
         const toggleArea = make("span", "", "tree-toggle");
         toggleArea.setAttribute("aria-hidden", "true");
-        row.append(toggleArea, make("span", label(id), "tree-name"), make("span", cu(amount), "tree-cu"));
+        const meter = make("span", null, "tree-meter");
+        cuMeter(meter, amount, profile.transaction_cu);
+        row.append(toggleArea, make("span", label(id), "tree-name"), make("span", cu(amount), "tree-cu"), meter);
         row.addEventListener("click", event => {
             move(id);
             if (event.target === toggleArea && children.has(id)) toggle(id);

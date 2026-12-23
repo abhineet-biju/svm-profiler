@@ -189,7 +189,7 @@ function createFlameGraph(onSelect) {
             const title = element("title", {});
             title.textContent = description(id);
             g.setAttribute("aria-label", title.textContent);
-            const rect = element("rect", {x, y: row * depth, width: size, height: row});
+            const rect = element("rect", {x, y: row * depth, width: size, height: row - 1, rx: Math.min(4, size / 4)});
             g.append(title, rect);
             if (size > 48) {
                 const label = fitLabel(item.label, costLabel(id), share(item.cu), size - 14);
