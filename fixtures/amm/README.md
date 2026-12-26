@@ -1,13 +1,15 @@
 # AMM swap fixtures
 
-Both fixtures start with two funded pool vaults and existing trader accounts. They swap 100,000 base units in the A-to-B direction. The deployed programs have different account layouts and CPI paths, so results are specific to each implementation.
+Matched 100,000-unit A-to-B swaps against two funded pool vaults and existing trader accounts.
 
-| Fixture | Transaction CU | Program self CU | Child invocations |
+| Fixture | Tx CU | Program self CU | Child invocations |
 | --- | ---: | ---: | --- |
-| `anchor-swap.json` | 28,593 | 28,383 | Two checked SPL Token transfers |
-| `pinocchio-swap.json` | 20,466 | 7,138 | Two idempotent ATA calls and two SPL Token transfers |
+| `anchor-swap.json` | 28,593 | 28,383 | 2 checked SPL Token transfers |
+| `pinocchio-swap.json` | 20,466 | 7,138 | 2 idempotent ATA calls + 2 SPL Token transfers |
 
-The test builds used Solana cargo-build-sbf 3.1.10, platform-tools v1.57, and the upstream lockfiles. From the profiler checkout:
+## Build and profile
+
+Built with `cargo-build-sbf` 3.1.10 and platform-tools `v1.57`:
 
 ```sh
 work=$(mktemp -d)
@@ -31,9 +33,9 @@ cargo run --release --locked -- profile fixtures/amm/pinocchio-swap.json \
   --symbols "$pinocchio_id=$work/pinocchio/target/sbpf-solana-solana/release/pinocchio_amm.so"
 ```
 
-## Independent validator check
+## Validator parity check
 
-On Linux with user network namespaces, Python 3, iproute2 and util-linux, the harness starts a temporary loopback Agave 4.2.2 validator per fixture, imports the program accounts, aligns the active features, and simulates the transaction. It checks CU, status, logs and all nine supplied post-accounts. The simulation replaces the recent blockhash and disables signature verification for the synthetic fixtures. The two test banks had different Clock, EpochRewards, EpochSchedule, Fees, RecentBlockhashes, SlotHashes, SlotHistory and StakeHistory data or availability. These swaps produced the same outputs under those conditions.
+Requires Linux user network namespaces, Python 3, `iproute2`, `util-linux`, and a stock Agave 4.2.2 `solana-test-validator` (pass `--port` to pick a free port range):
 
 ```sh
 python3 scripts/validator-parity.py \
@@ -43,4 +45,4 @@ python3 scripts/validator-parity.py \
   fixtures/amm/anchor-swap.json fixtures/amm/pinocchio-swap.json
 ```
 
-The [recorded run](parity.json) matched status, CU, logs and the lamports, owner, executable flag, rent epoch and data hash of each supplied account. Set `--port` to choose a free range for the temporary validator.
+Simulates with a fresh blockhash and sigverify disabled on synthetic fixtures. The [recorded run](parity.json) matched status, CU, logs, and all 9 supplied post-accounts (lamports, owner, executable, rent epoch, data hash), while bank sysvars (`Clock`, `EpochRewards`, `EpochSchedule`, `Fees`, `RecentBlockhashes`, `SlotHashes`, `SlotHistory`, `StakeHistory`) differed between the two test banks.

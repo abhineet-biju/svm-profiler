@@ -1,12 +1,12 @@
-# External program conformance on Agave 4.2.2
+# External protocol corpus (Agave 4.2.2)
 
-All 13 transactions had a **0 CU difference** between the profiler and a separate stock Agave 4.2.2 validator. Eight succeeded and five failed. Each pair executed the same signed wire bytes. Transaction status, fee, full execution logs, inner instructions and stack heights matched. The landed pre/post balances and confirmed account reads matched the embedded reference, including data, owner, executable flag and rent epoch for each watched account. The P-Token return-data case also matched the recorded program ID and return bytes.
+Thirteen signed transactions verified against a stock Agave 4.2.2 validator: **0 CU difference** on all 13 (8 successes, 5 failures). Status, fee, full logs, inner instructions, stack heights, pre/post balances, watched post-accounts (data, owner, executable, rent epoch), and P-Token return data all matched. [Machine-readable evidence](agave-4.2.2.json)
 
 | Workload | Depth | Outcome | Profiler CU | Stock CU |
 | --- | ---: | --- | ---: | ---: |
 | Meteora DAMM v2 opens a position | 2 | Success | 47,520 | 47,520 |
 | Meteora DAMM v2 opens a position in a disabled pool | 2 | `PoolDisabled` (6003) | 34,348 | 34,348 |
-| Squads vault funds an associated token account and reclaims rent | 3 | Success | 38,806 | 38,806 |
+| Squads vault funds an ATA and reclaims rent | 3 | Success | 38,806 | 38,806 |
 | Squads vault has insufficient funds for the ATA | 3 | System error 1 | 25,220 | 25,220 |
 | Subscriptions pulls tokens through an allowed hook | 3 | Success | 32,822 | 32,822 |
 | Subscriptions pulls tokens through a denying hook | 3 | `InvalidAccountOwner` | 30,444 | 30,444 |
@@ -14,35 +14,33 @@ All 13 transactions had a **0 CU difference** between the profiler and a separat
 | Squads executes the denied Subscriptions transfer | 4 | `InvalidAccountOwner` | 51,214 | 51,214 |
 | Squads transfer with a 32 KiB heap request | 4 | Success | 63,337 | 63,337 |
 | Squads transfer with a 64 KiB heap request | 4 | Success | 63,385 | 63,385 |
-| Earlier SOL transfer, then Squads transfer with a 51,450-CU limit | 4 | Budget exhausted inside the hook | 51,450 | 51,450 |
+| SOL transfer + Squads transfer with a 51,450-CU limit | 4 | Budget exhausted in hook | 51,450 | 51,450 |
 | Same two transfers with a 64,000-CU limit | 4 | Success | 63,487 | 63,487 |
-| P-Token returns a token account's size | 1 | Returns the integer 165 in eight bytes | 183 | 183 |
+| P-Token returns a token account's size | 1 | Returns `165` (8 bytes) | 183 | 183 |
 
-Depth counts the top-level invocation as one. The four-level route is Squads v4 → Solana Foundation Subscriptions → Token-2022 → the upstream example transfer hook. Inputs use public test identities and prepared local state. Program revisions, build flags, and ELF hashes are in the [Anchor fixture notes](anchor/README.md) and [Pinocchio fixture notes](pinocchio/README.md).
+The depth-4 route is Squads v4 -> Solana Foundation Subscriptions -> Token-2022 -> example transfer hook. Build flags, commits, and ELF hashes are in [anchor/README.md](anchor/README.md) and [pinocchio/README.md](pinocchio/README.md).
 
-## What the comparisons establish
+## What this covers
 
-- **Frame costs.** The corpus contains 85 invocations. Stock logs independently confirmed the entry budget and inclusive CU of 62. They confirmed exclusive CU for 50, where every direct child also had a usable observation. Every available comparison matched. Native programs can omit a meter line. A VM fault can consume more budget after the runtime logs the VM result. The verifier records coverage per frame and stops using frame logs at the first truncation marker.
-- **Heap costs.** The two heap fixtures differ only in the requested heap size. The 64 KiB heap adds 48 CU across six guest invocations. Agave charges 8 CU per additional started 32 KiB page before entering each VM. Its per-program log excludes that VM's own setup charge. Adding it to the raw log recovers the inclusive frame cost. Child charges are already included.
-- **Failed CPI and rollback.** In the 51,450-CU fixture, the hook entered with 100 CU remaining and exhausted them. A 7,000-lamport transfer had already succeeded in an earlier instruction. After confirmation the recipient still had 2,000,000 lamports and the payer alone had changed, by the 5,000-lamport fee. The 64,000-CU control credited the recipient to 2,007,000 lamports. In the disabled-pool fixture, earlier successful inner operations also rolled back.
-- **Bank context.** The active feature IDs and seeded account fingerprints matched. The temporary validator advanced its own slots and maintained its own clock and history sysvars. The embedded run verified the live test signature using its fresh blockhash with blockhash-age checking disabled locally. The snapshot lists the observed sysvar differences and which receipt fields were recorded. These tests measure local executions of the pinned programs.
+- Frame meters: out of 85 invocations, stock logs independently confirmed 62 inclusive and 50 exclusive frame costs (100% match). Native frames can omit meter lines; frame-log checking stops at the first truncation marker.
+- Heap setup: requesting 64 KiB instead of 32 KiB adds 48 CU across 6 guest invocations (8 CU per extra 32 KiB page before VM entry). Stock per-program logs omit the frame's own setup debit, so the verifier adds it back to match inclusive cost.
+- Rollback on budget exhaustion: at 51,450 CU, the depth-4 hook enters with 100 CU left and runs out. The earlier 7,000-lamport transfer rolls back (recipient stays at 2,000,000 lamports; payer pays the 5,000-lamport fee), while the 64,000-CU control credits the recipient to 2,007,000 lamports. A 365-limit local sweep on this route (6 successes, 359 failures) reconciled on every run.
+- Bank parity: active features and seeded account fingerprints matched; the standalone validator keeps its own clock/history sysvars, and the local replay verifies the live signature with blockhash-age checks disabled.
 
-The [machine-readable evidence](agave-4.2.2.json) includes signed transaction bytes and digests, account-change summaries, deployed ELF hashes, raw and adjusted frame meters, and the results of the individual checks. A separate local sweep across 365 compute limits on the two-transfer route produced six successes and 359 failures. Every total matched the uninstrumented embedded runtime and reconciled with the frame breakdown. The standalone comparison above covers the 13 listed cases.
+## Replay offline
 
-## Replay the signed results offline
-
-Build the four external ELFs following the fixture notes. Place each build under a separate directory in `target/external-builds`, retaining its `deploy/<name>.so` path. For example, the Meteora binary can be at `target/external-builds/damm/deploy/cp_amm.so`. A matching unstripped file at `sbpf-solana-solana/release/<name>.so` in the same build supplies symbols to the report. P-Token, Token-2022 and the ATA program are supplied by the pinned runtime.
+Build the four external ELFs (see [anchor/README.md](anchor/README.md) and [pinocchio/README.md](pinocchio/README.md)) and place each under `target/external-builds/<name>/deploy/<prog>.so` (with optional unstripped symbols at `sbpf-solana-solana/release/<prog>.so`). P-Token, Token-2022, and ATA come from LiteSVM.
 
 ```sh
 cargo build --release --locked
 python3 fixtures/protocols/replay.py
 ```
 
-The script rebuilds each input from the saved signed bytes, checks the resulting profile against the recorded measurements, and writes an `index.html` linking the individual reports. Use `--out` to choose a new output directory.
+Writes verified profiles and an `index.html` (pass `--out DIR` to pick the output directory).
 
-## Repeat the independent validator experiment
+## Re-run against stock `solana-test-validator` 4.2.2
 
-On Linux with user and network namespaces enabled, run the following from the repository root. Use a stock `solana-test-validator` 4.2.2 executable. The harness creates temporary ledgers, signs using public local-test seeds, and sends the transactions to an isolated loopback validator. It exits nonzero for a discrepancy.
+Requires Linux user/network namespaces and a stock `solana-test-validator` 4.2.2 binary:
 
 ```bash
 work=$(mktemp -d)

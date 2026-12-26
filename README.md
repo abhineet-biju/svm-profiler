@@ -1,74 +1,52 @@
-# SVM Profiler
+# svm-profiler
 
-Measure compute units (CU) in a Solana transaction from each program invocation through its sBPF call stack to the syscall and Rust source line. The profiler runs release ELFs locally on Agave 4.2.2, solana-sbpf 0.21.1, and LiteSVM 0.16.0 with no program macros or extra logging.
+Compute-unit profiler for Solana transactions. Measures CU from top-level instructions and nested CPIs down to individual sBPF functions, syscalls, and Rust source lines.
 
-## Install and quick start
+Runs unmodified release ELFs locally on Agave 4.2.2, `solana-sbpf` 0.21.1, and LiteSVM 0.16.0. No macros, no recompiling with logging, no CU overhead.
 
-Build or install with Rust and Cargo (tested on x86-64 Linux with Rust 1.97.1):
+## Quick start
+
+Requires Rust and Cargo (tested on x86-64 Linux, Rust 1.97.1):
 
 ```sh
 cargo install --locked --path .
+svm-profiler profile fixtures/create-ata.json
 ```
 
-Or run directly from a release build:
+Or run from a local release build:
 
 ```sh
 cargo build --release --locked
 ./target/release/svm-profiler profile fixtures/create-ata.json
 ```
 
-`fixtures/create-ata.json` runs offline once Cargo dependencies are fetched. It creates an associated token account and executes a memo across native and sBPF CPIs.
+Inside an Anchor, Pinocchio, or Rust project, omit the path (`svm-profiler profile`) to auto-discover `svm-profiler.json` (set via `--set-default`), `svm-profiler.fixture.json`, or a single fixture in `fixtures/` or `tests/fixtures/`.
 
-### Project defaults
+## Usage
 
-From an Anchor, Pinocchio, or native Rust project directory, run:
+### Profile with symbols and source lines
 
-```sh
-svm-profiler profile
-```
-
-Discovery checks, in order:
-1. A saved default in `svm-profiler.json` (set with `svm-profiler profile <fixture> --set-default`).
-2. `svm-profiler.fixture.json` in the crate or workspace root.
-3. A single valid fixture directly in `fixtures/` or `tests/fixtures/`.
-
-From a workspace member crate, the local crate is checked before the enclosing workspace. If a directory has multiple fixtures, the CLI lists them. Paths saved by `--set-default` are relative to `svm-profiler.json` so you can commit it with the fixture.
-
-## Profiling options and reports
-
-### Program and symbol overrides
-
-Fixtures can reference ELFs by relative path or embed captured on-chain account bytes. Override either per program ID:
-
-```sh
-svm-profiler profile swap.json \
-  --program "$PROGRAM_ID=target/deploy/amm.so" \
-  --symbols "$PROGRAM_ID=target/sbpf-solana-solana/release/amm.so" \
-  --source-root . --html swap.html
-```
-
-Keep the unstripped linker output from the same build as the deployable ELF. For file and line locations, build with release debuginfo:
+Build with release debuginfo so the unstripped ELF keeps `.debug_line`:
 
 ```sh
 CARGO_PROFILE_RELEASE_DEBUG=2 CARGO_PROFILE_RELEASE_STRIP=none cargo build-sbf --debug
 ```
 
-Check the unstripped ELF for `.debug_line`. A name-only symbol table recovers function names; a separated debug file without code bytes requires a matching GNU build ID or debuglink. `--source-root` attaches working-tree Rust excerpts for display only. The VM always executes the specified binary.
-
-### Output formats
-
-You can generate an offline HTML inspector, a zoomable SVG flame graph, folded stacks, and a text or JSON report in the same run:
+Then point `--program` at the deployable ELF and `--symbols` at the matching unstripped build:
 
 ```sh
-svm-profiler profile fixtures/create-ata.json \
-  --html report.html --flamegraph compute.svg --folded compute.folded
+svm-profiler profile swap.json \
+  --program "$PROGRAM_ID=target/deploy/amm.so" \
+  --symbols "$PROGRAM_ID=target/sbpf-solana-solana/release/amm.so" \
+  --source-root . \
+  --html swap.html --flamegraph swap.svg --folded swap.folded
 ```
 
-Output flags refuse to overwrite existing files by default. Pass `--force` to overwrite output files (input fixtures, captures, and receipts are always protected).
-
-- Plain text (default) prints the outcome, CPI tree with transaction CU shares, top functions, framework phases, and hot spots. Use `--top 0` for the tree only, `--frame ID` to inspect one bracketed invocation ID, `--logs` for the full transaction log, or `--format json` for machine-readable output.
-- `--html FILE` writes a self-contained browser report with an invocation tree, flame graph (`CPI first` and `Call stacks` layouts; double-click or press `F` to zoom, `Esc` to reset), functions, source sites, syscalls, phases, logs, account changes, coverage, and provenance.
-- `--flamegraph FILE` writes a standalone zoomable SVG. `--folded FILE` writes Brendan Gregg semicolon-delimited stacks with exclusive CU weights.
+- Text output (default) shows outcome, CPI tree, top functions, framework phases, and hot spots (`--top 0`, `--frame ID`, `--logs`, `--format json`).
+- `--html` writes a self-contained inspector with CPI/call-stack flame graphs, tables, account diffs, and source excerpts.
+- `--flamegraph` writes a standalone zoomable SVG; `--folded` writes Brendan Gregg folded stacks.
+- Output flags refuse to overwrite existing files unless `--force` is passed (input fixtures and receipts are always protected).
+- `--source-root` attaches working-tree Rust snippets for display only; the VM always runs the binary in `--program`.
 
 ### Interactive TUI
 
@@ -77,21 +55,21 @@ svm-profiler profile fixtures/create-ata.json --tui
 ```
 
 | Keys | Action |
-|---|---|
-| `↑` / `↓`, `j` / `k`, `PgUp` / `PgDn`, `g` / `G` | Move or scroll |
-| `Enter` | Open functions for the selected invocation |
-| `Tab` / `Shift+Tab`, `1`-`6` | Switch views: Tree, Functions, Syscalls, Logs, Sites, Phases |
-| `/` | Filter rows in the current view (`Esc` clears) |
-| `[` / `]` | Previous / next invocation |
-| `f` | Jump to the failed or hottest invocation |
+| --- | --- |
+| `↑`/`↓`, `j`/`k`, `PgUp`/`PgDn`, `g`/`G` | Move / scroll |
+| `Enter` | Open functions for invocation |
+| `Tab`/`Shift+Tab`, `1`-`6` | Switch view (Tree, Functions, Syscalls, Logs, Sites, Phases) |
+| `/` (`Esc` clears) | Filter rows |
+| `[` / `]` | Prev / next invocation |
+| `f` | Jump to failed or hottest invocation |
 | `h` / `l` | Pan long lines |
 | `q` | Quit |
 
-## Capture a transaction from tests
+## Capturing fixtures from tests
 
 ### Rust (`litesvm 0.16`)
 
-Add a path dev-dependency on this checkout and capture a `VersionedTransaction` before submitting it. Capture freezes the wire message, lookup tables, programs and ProgramData, and relevant sysvars, then checks that the restored VM reproduces the original simulation. Signing keys stay in the test process.
+Add a path dev-dependency on this repo and capture a signed `VersionedTransaction` before sending it:
 
 ```rust
 use svm_profiler::fixture::Fixture;
@@ -100,11 +78,9 @@ let fixture = Fixture::capture(&svm, &signed_transaction, "swap")?;
 std::fs::write("svm-profiler.fixture.json", serde_json::to_vec_pretty(&fixture)?)?;
 ```
 
-Capture requires the pinned runtime's standard feature, stake, and fee configuration.
+Freezes the wire tx, lookup tables, programs, ProgramData, and sysvars, and verifies the restored VM matches the original simulation. Signing keys never leave the test process.
 
-### Node (`litesvm@1.4.1` and `@solana/kit`)
-
-Export a signed legacy transaction or a v0 transaction with static accounts (requires Node with `JSON.rawJSON` support):
+### Node (`litesvm@1.4.1` + `@solana/kit`)
 
 ```js
 import { writeFileSync } from 'node:fs';
@@ -115,9 +91,9 @@ const fixture = captureLiteSvmCandidate(svm, signedTransaction, 'swap', kit);
 writeFileSync('svm-profiler.fixture.json', JSON.stringify(fixture));
 ```
 
-The adapter records transaction status, CU, logs, return data, and (on success) changed accounts. Subsequent `profile` runs exit with code `2` if any recorded observation differs. Rent epochs and bank settings omitted by the Node SDK are documented in the fixture.
+Supports signed legacy and static-account v0 transactions (needs Node with `JSON.rawJSON`). Records status, CU, logs, return data, and changed accounts; `profile` exits `2` if any recorded field drifts.
 
-## Compare builds in CI
+## CI regression checks (`compare`)
 
 ```sh
 svm-profiler compare fixtures/amm/pinocchio-swap.json \
@@ -127,31 +103,13 @@ svm-profiler compare fixtures/amm/pinocchio-swap.json \
   --max-increase 100 --format json -o comparison.json
 ```
 
-Pass multiple fixture paths to run a suite in parallel. Every candidate must be invoked by at least one fixture. `compare` checks transaction status, return data, program logs/events, inner instructions, fees, and committed account post-states, and reports per-operation CU/event deltas plus p50 and p95 suite deltas. Synthetic rent changes from file-based deployments are reported separately.
+Pass multiple fixtures to run a suite in parallel. Verifies status, return data, logs/events, inner instructions, fees, and committed post-accounts, and prints per-operation deltas plus suite p50/p95 deltas.
 
-Exit codes:
-- `0`: within budget and behavior matches (or `--allow-behavior-change` was passed)
-- `2`: unexpected behavior change or `--max-increase` exceeded
-- `1`: input, execution, or accounting error
+Exit codes: `0` pass, `2` behavior changed (unless `--allow-behavior-change`) or `--max-increase` exceeded, `1` execution/input error. Failed guest transactions are valid profile inputs.
 
-A failed guest transaction is a valid profiling result.
+## Mainnet archive replay
 
-## How compute is measured
-
-Every profile runs the transaction twice in parallel: once on unmodified LiteSVM and once with builtin/syscall meter observers and sBPF register tracing. Any mismatch in CU, status, receipt, or watched accounts aborts the profile.
-
-- Inclusive CU is an invocation's meter delta; self CU subtracts direct child invocations. A CPI syscall's self cost covers caller-side runtime work while the child executes in its own frame.
-- Guest CU counts funded sBPF instructions. On instruction-meter exhaustion, the remaining budget at the last checkpoint funds the matching prefix of the trace, and extra JIT-recorded visits are kept separate. Unassignable fault costs stay in `runtime_cu`.
-- Guest functions group costs by executed entry PC (including indirect calls in stripped binaries). Self CU combines guest instructions and exclusive syscall charges; inclusive CU adds in-frame guest callees and counts recursion once.
-- VM heap setup is tracked as part of `runtime_cu` on guest invocations (including nested CPIs). If heap setup exhausts the budget before guest entry, the report records required vs. available CU.
-- Successful PDA searches (`sol_try_find_program_address`) report observed CU and derived bump attempt count. Native builtins record invocation CU without guest frames.
-- Failure paths follow a parent into a child only when the last observed guest step was a failed CPI syscall and the child also failed.
-
-These numbers measure execution CU for the supplied inputs, not validator wall time, landing probability, or priority fees.
-
-## Historical mainnet transactions
-
-`import-archive` turns saved Helius `getHistoricalAccountInfo` request/response pairs and a base64 `getTransaction` receipt into an offline fixture. The capture envelope contains `slot`, `transactionIndex`, `signature`, a `block` pair (`getBlock` with `transactionDetails: "signatures"`), an `accounts` array of full base64 reads immediately before the transaction (or at parent slot close for index 0), and an optional bank `clock`.
+Convert saved [Helius historical account reads](https://www.helius.dev/docs/rpc/historical-accounts) and a base64 [`getTransaction`](https://solana.com/docs/rpc/http/gettransaction) receipt into an offline fixture:
 
 ```sh
 svm-profiler import-archive capture.json receipt.json -o historical.json
@@ -159,16 +117,26 @@ svm-profiler profile historical.json
 svm-profiler verify-receipt historical.json receipt.json
 ```
 
-`verify-receipt` checks the signed wire transaction, status, CU, fee, logs, inner instructions, return data, lamport balances, and SPL token balances (`preTokenBalances` / `postTokenBalances`). `export-post-accounts FIXTURE RECEIPT ADDRESS...` exports committed message accounts from a verified replay for chaining later transactions in the same block. Fixtures may also specify `feature_activations` as a map of feature gate IDs to activation slots.
+Use `export-post-accounts FIXTURE RECEIPT ADDRESS...` to chain committed state between transactions in the same block, and `feature_activations` in fixtures to enable supported feature gates at specific slots.
 
-References: [Helius account-history format](https://www.helius.dev/docs/rpc/historical-accounts), [Solana `getTransaction` metadata](https://solana.com/docs/rpc/http/gettransaction).
+## How it works
 
-## Accuracy corpora and tests
+Every profile runs the transaction twice in parallel: once on unmodified LiteSVM and once with builtin/syscall meter observers and `solana-sbpf` register tracing. If CU, status, receipt, or watched post-accounts differ by anything, the run aborts.
 
-- [Finalized mainnet corpus](fixtures/mainnet/README.md): signed Bubblegum, Light Protocol, Titan, and Jupiter transactions replayed against on-chain receipts (`python3 -B fixtures/mainnet/replay.py --format text`).
-- [External protocol corpus](fixtures/protocols/README.md): Meteora DAMM v2, Squads v4, Solana Foundation Subscriptions, and P-Token, covering depth-4 CPIs, rollbacks, budget exhaustion, and enlarged heaps.
-- [AMM fixtures](fixtures/amm/README.md): matched Anchor and Pinocchio swap binaries verified against a stock Agave 4.2.2 validator.
-- [Profiler comparison](benchmarks/README.md): side-by-side checks against Pina, svmScope, and Camshaft.
+- Builtin observers measure each invocation's inclusive CU (including VM heap setup) and subtract direct children for self CU.
+- Syscall observers read the VM's pending guest instruction batch right before entering the host syscall, cleanly separating guest instruction CU from variable host syscall CU (and caller-side CPI overhead from child frames).
+- The physical guest call tree is reconstructed from executed PCs and bytecode (`CALL_IMM`, `CALL_REG` indirect targets, `EXIT`), then grouped by `entry_pc` so stripped binaries still get exact per-function self CU, inclusive CU (recursion counted once), and call counts.
+- On budget exhaustion, only the funded trace prefix gets guest CU; extra JIT-recorded visits are kept separate, and unassignable fault costs stay in `runtime_cu`.
+- DWARF/ELF symbols are verified against the executed ELF (build ID, debuglink, or loadable bytes) and applied strictly after execution.
+
+## Benchmarks and verification
+
+- [Mainnet replays](fixtures/mainnet/README.md): 5 finalized mainnet txs (Light Protocol, Bubblegum, Titan, Jupiter) verified against on-chain receipts (`python3 -B fixtures/mainnet/replay.py --format text`).
+- [Protocol corpus](fixtures/protocols/README.md): 13 signed txs (Meteora DAMM v2, Squads v4, Subscriptions, P-Token) verified with 0 CU diff against stock Agave 4.2.2.
+- [AMM swaps](fixtures/amm/README.md): Anchor vs. Pinocchio swaps verified against stock Agave 4.2.2.
+- [Profiler benchmarks](benchmarks/README.md): head-to-head accuracy check against Pina, svmScope, and Camshaft.
+
+## Development
 
 ```sh
 cargo fmt --check
